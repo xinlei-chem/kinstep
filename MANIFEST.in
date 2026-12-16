@@ -35,6 +35,8 @@ recursive-include paper/SI *.dat *.npz *.txt
 #   不收 CatMAP 本体。没有它 paper/compare_catmap.py 就跑不了。
 include paper/SI/catmap_co_oxidation.json
 recursive-include paper/figures *.pdf
+# JCP 稿的复现包：每张图、每张表一个子目录，脚本与它产出的最终数据都收。
+graft paper/jcp
 prune refdata_local
 # ★ prune 要显式写出来：只是"不 include"还不够 —— setuptools 会从上一次留下的
 #   kinstep.egg-info/SOURCES.txt 里把旧清单带回来，实测 DEVLOG.md 就是这么混进包的。

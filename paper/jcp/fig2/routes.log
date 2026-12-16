@@ -1,0 +1,7 @@
+# make_fig2.py --routes   (KinSTEP 0.2.0, b2a9934, OMP_NUM_THREADS=1)
+A reference free energies      double stage4   0  max dev 5.5993e-02  >1e-6: 27
+A reference free energies      auto   stage4 236  max dev 2.7060e-10  >1e-6: 0
+B scaling + reference entropy   double stage4   0  max dev 7.6029e-02  >1e-6: 30
+B scaling + reference entropy   auto   stage4 235  max dev 2.7050e-10  >1e-6: 0
+C scaling + thermochem. entropy double stage4   0  max dev 3.3331e-02  >1e-6: 36
+C scaling + thermochem. entropy auto   stage4 234  max dev 2.9925e-09  >1e-6: 0

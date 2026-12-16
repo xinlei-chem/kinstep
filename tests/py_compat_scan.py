@@ -68,8 +68,8 @@ def scan(path):
 def main():
     files = []
     for pat in ("kinstep/*.py", "kinstep/drivers/*.py", "tests/*.py",
-                "examples/*.py", "paper/*.py"):
-        files += sorted(glob.glob(os.path.join(ROOT, pat)))
+                "examples/*.py", "paper/**/*.py"):
+        files += sorted(glob.glob(os.path.join(ROOT, pat), recursive=True))
     bad = 0
     for f in files:
         for lineno, why in scan(f):

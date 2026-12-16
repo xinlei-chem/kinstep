@@ -1,0 +1,115 @@
+{
+ "ref_source": "npz",
+ "route": "scaling + BEP, entropy from thermochemistry (entropy_offsets, F_CATKINAS)",
+ "n_conditions": 401,
+ "all_converged_double": true,
+ "all_converged_auto": true,
+ "n_stage4": 234,
+ "stage4_E1_range": [
+  -0.5999999999999988,
+  2.0000000000000036
+ ],
+ "max_rel_dev_double": 0.033331264240977765,
+ "E1_at_max_double": 1.8900000000000032,
+ "n_double_dev_gt_1em6": 36,
+ "E1_range_double_dev_gt_1em6": [
+  1.3900000000000032,
+  1.9900000000000038
+ ],
+ "rate_range_double_dev_gt_1em6": [
+  6.282389962589308e-32,
+  6.340237218988557e-25
+ ],
+ "max_rel_dev_auto": 2.992477377006253e-09,
+ "E1_at_max_auto": 1.110000000000003,
+ "max_rel_dev_coverage_auto": 2.4534669851306035e-09,
+ "wall_double_s": 1.2512687733396888,
+ "wall_auto_s": 3.879997224546969,
+ "descriptor_scan_peak_rss_MB": 81.48828125,
+ "peak_rss_definition": "maximum resident set size of the Python process (imports included) after the double and auto scans",
+ "table_S7": [
+  {
+   "threshold": "none (double)",
+   "n_stage4": 0,
+   "max_rel_dev": 0.033331264240977765,
+   "wall_s": 1.2512687733396888
+  },
+  {
+   "threshold": 1e-10,
+   "n_stage4": 234,
+   "max_rel_dev": 2.992477377006253e-09,
+   "wall_s": 3.879997224546969
+  },
+  {
+   "threshold": 1e-08,
+   "n_stage4": 264,
+   "max_rel_dev": 2.992477377006253e-09,
+   "wall_s": 4.318080606870353
+  },
+  {
+   "threshold": 1e-12,
+   "n_stage4": 234,
+   "max_rel_dev": 2.992477377006253e-09,
+   "wall_s": 3.753798510879278
+  }
+ ],
+ "table_III": {
+  "coverages": {
+   "value": 2.4534669851306035e-09,
+   "statistic": "max",
+   "definition": "|θ_KinSTEP / y_CATKINAS − 1| over 401 conditions × 4 adsorbates (H*, N*, NH*, NH2*); y = CATKINAS curve 'y' columns 0–3",
+   "vacancy_max": 3.5972882450607813e-09
+  },
+  "reversibilities": {
+   "value": 3.3766365259424447e-09,
+   "statistic": "max",
+   "definition": "|z_KinSTEP / Z_CATKINAS − 1| over 401 conditions × 5 steps; z = r_rev/r_fwd (KinSTEP zrev), Z = CATKINAS curve 'Z'; all reference Z > 0"
+  },
+  "net_rate": {
+   "value": 2.992477377006253e-09,
+   "statistic": "max",
+   "definition": "|r5_KinSTEP / Rnet5_CATKINAS − 1| over 401 conditions; r5 = net rate of step 5 (NH2* + H* -> NH3 + 2*), the NH3 formation rate plotted in FIG. 2",
+   "all_steps_max": 2.9924774880285554e-09
+  },
+  "flow_reactor_outlet_pressures": {
+   "value": 2.22e-16,
+   "statistic": "median",
+   "max": 1.702e-10,
+   "converged": "315/315",
+   "wall_s": 7.8,
+   "peak_rss_MB": 84.1796875,
+   "definition": "|p_out,KinSTEP / y_CATKINAS − 1| over converged conditions × 3 gases (H2, N2, NH3); y = CATKINAS map 'y' columns 5–7; computed by tests/t9b_flow.py from the reference free energies of each condition (a separate case from the descriptor scan); wall_s = steady-state loop as timed inside t9b_flow.py; peak_rss_MB = maximum resident set size of that process"
+  }
+ },
+ "entropy_input_check": {
+  "note": "offset = free-energy correction of Eq. (13) per step, eV; reference offset is constant over the 401 rows",
+  "ref_offset_spread_over_rows": 1.3322676295501878e-15,
+  "dGa_thermo_minus_ref_eV": [
+   1.330531240739674e-10,
+   1.8578449889616877e-10,
+   0.0,
+   0.0,
+   0.0
+  ],
+  "ddG_thermo_minus_ref_eV": [
+   1.330531240739674e-10,
+   1.8578449889616877e-10,
+   0.0,
+   0.0,
+   -1.946420802312332e-10
+  ],
+  "max_abs_diff_eV": 1.946420802312332e-10,
+  "max_abs_diff_over_kT": 3.3562034868535804e-09
+ },
+ "env": {
+  "kinstep": "0.2.0",
+  "git_head": "b2a9934",
+  "kinstep_dirty": false,
+  "cpu": "AMD Ryzen 7 2700X Eight-Core Processor",
+  "python": "3.12.3",
+  "numpy": "2.5.4",
+  "scipy": "1.18.1",
+  "mpmath": "1.4.1",
+  "OMP_NUM_THREADS": "1"
+ }
+}
