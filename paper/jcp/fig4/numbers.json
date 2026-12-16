@@ -1,0 +1,51 @@
+{
+ "a": {
+  "converged": 1728,
+  "conditions": 1728,
+  "positive_rate_percent": 60.24305555555556,
+  "max_rate": 0.20638364847859325,
+  "T_at_max": 857.4468085106382,
+  "P_at_max": 200.00000000000003,
+  "free_sites_min": 4.08015983385162e-05,
+  "free_sites_max": 0.9870420119458073
+ },
+ "b": {
+  "converged": 1728,
+  "conditions": 1728,
+  "abs_j_min": 3.627455961095921e-23,
+  "abs_j_max": 4555262.030440941,
+  "tafel_defined_below_400": 1726,
+  "tafel_at_or_above_400": 2,
+  "tafel_median": 36.373963826320306,
+  "tafel_q1": 31.115266175535726,
+  "tafel_q3": 118.32177431443347,
+  "band_25_45_percent": 59.269988412514486,
+  "band_100_140_percent": 27.57821552723059,
+  "thetaH_min": 1.0676277739857803e-12,
+  "thetaH_max": 0.9970945521057692
+ },
+ "c": {
+  "converged": 768,
+  "conditions": 768,
+  "order_min": 0.49995626743445704,
+  "order_max": 0.999686396684491,
+  "order_mean_first3_flux": 0.8798602240976025,
+  "order_mean_last3_flux": 0.4999842965349612,
+  "order_0p45_0p55_percent": 73.17708333333333,
+  "qfl_min": 0.4891768318496097,
+  "qfl_max": 1.459757555666718,
+  "iqe_min": 7.169589571360476e-07,
+  "iqe_max": 0.9998055461489426
+ },
+ "env": {
+  "kinstep": "0.2.0",
+  "git_head": "5c64155",
+  "kinstep_dirty": false,
+  "cpu": "AMD Ryzen 7 2700X Eight-Core Processor",
+  "python": "3.12.3",
+  "numpy": "2.5.4",
+  "scipy": "1.18.1",
+  "mpmath": "1.4.1",
+  "OMP_NUM_THREADS": "1"
+ }
+}
