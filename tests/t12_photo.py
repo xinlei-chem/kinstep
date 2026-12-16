@@ -209,3 +209,52 @@ print("   低光强 IQE（1 步吃 e⁻+h⁺，复合可忽略）= %.8f，应 �
       % (iqe_low, "✓" if abs(iqe_low - 1.0) < 1e-4 else "❌"))
 print("   AQY = IQE × absorptance（入射 vs 吸收光子）最大偏差 %.3e  %s"
       % (worst_q, "✓" if worst_q < 1e-14 else "❌"))
+
+print("\n══ ⑧ ★ 光电极：背接触抽多子，电子、空穴两条收支分开闭合 ══")
+# 光阳极表面只耗空穴（ν_cb = 0），电子从背接触进外电路。按对计数 ½Σ(ν_cb+ν_vb)·r 在这里
+# 只记到空穴消耗率的一半 ⇒ 必须按少子定 x：G = R_rec + R_h,surf，
+# 再由电中性得背接触抽电子 R_e,back = R_h,surf − R_e,surf，电子收支 G = R_rec + R_e,surf + R_e,back。
+# 这里的残差都由 rate_net 在测试里重算；外电路电流再用 electro 按 nu_elec 独立数一遍。
+from kinstep.units import N_A                                    # noqa: E402
+m_pa = M.from_text("Sp_A + * <-> Sp_A*\nSp_A* -> Sp_B + H+ + * + e-   {nu_hole_vb: 1, beta_ct: 0.5}\n",
+                   species_formula={"A": "C2H4O", "B": "C2H3O"})
+CL_PA = {"H+": 1.0}
+en_pa = energetics_from_arrays(m_pa, np.array([0.10, 1.20]), np.array([-0.10, -0.50]))
+el_pa = make_driver("electro", U_ref="SHE", gamma_site=GAMMA / N_A)
+nu_vb_pa = np.array([float(s.params.get("nu_hole_vb", 0.0)) for s in m_pa.steps])
+nu_cb_pa = np.array([float(s.params.get("nu_elec_cb", 0.0)) for s in m_pa.steps])
+worst_pa, worst_j, iqe_pa = 0.0, 0.0, None
+for F in (1e14, 1e18, 1e22):
+    st = base_state(F, recomb_rate_const=1e-12, qfl_frac_n=0.0, U_elec=0.0,
+                    carrier_extraction="electrons")
+    res, x, info = photo_steady(m_pa, en_pa, st, p_gas={"A": 1.0, "B": 1e-6}, c_liq=CL_PA,
+                                drivers=[el_pa], tol=1e-12)
+    G, Rr = info["G"], PhotoDriver._recomb(x, 1e-12, 0.0, 0.0)
+    Rh, Re = float(nu_vb_pa @ res.rate_net), float(nu_cb_pa @ res.rate_net)
+    bh = abs(G - Rr - Rh) / G
+    be = abs(G - Rr - Re - info["R_back"]) / G
+    worst_pa = max(worst_pa, bh, be)
+    worst_j = max(worst_j, info["j_circuit_mismatch"])
+    if F == 1e14:
+        iqe_pa = info["IQE"]
+    print("   flux=%.0e  空穴收支 %.2e  电子收支 %.2e  j_back %.4e A/m²  与 electro 差 %.1e  IQE %.6f"
+          % (F, bh, be, info["j_back"], info["j_circuit_mismatch"], info["IQE"]))
+print("   两条收支最大失衡 %.3e  %s" % (worst_pa, "✓" if worst_pa < 1e-10 else "❌"))
+print("   背接触电流 vs electro 外电路电流 最大相对差 %.3e  %s" % (worst_j, "✓" if worst_j < 1e-10 else "❌"))
+print("   低光强 IQE（复合可忽略）= %.8f，应 → 1  %s" % (iqe_pa, "✓" if abs(iqe_pa - 1.0) < 1e-4 else "❌"))
+# 对照：同一光阳极按颗粒计数（'none'），空穴收支应当只闭合一半 —— 证明上面这道闸测得出这个错
+st = base_state(1e14, recomb_rate_const=1e-12, qfl_frac_n=0.0, U_elec=0.0)
+res, x, info = photo_steady(m_pa, en_pa, st, p_gas={"A": 1.0, "B": 1e-6}, c_liq=CL_PA, drivers=[el_pa],
+                            tol=1e-12)
+half = float(nu_vb_pa @ res.rate_net) / info["G"]
+print("   对照 carrier_extraction='none'：R_h/G = %.6f（应≈2，按对计数把空穴少记一半）%s"
+      % (half, "✓ 测得出" if abs(half - 2.0) < 1e-3 else "❌"))
+# 光阴极：对称写法，表面只耗电子，背接触抽空穴
+m_pc = M.from_text("Sp_A + * <-> Sp_A*\nSp_A* -> Sp_B + *   {nu_elec_cb: 1}\n",
+                   species_formula={"A": "C2H4O", "B": "C2H4O"})
+st = base_state(1e18, recomb_rate_const=1e-12, qfl_frac_n=1.0, carrier_extraction="holes")
+en_pc = energetics_from_arrays(m_pc, np.array([0.10, 1.20]), np.array([-0.10, -0.50]))
+res, x, info = photo_steady(m_pc, en_pc, st, p_gas={"A": 1.0, "B": 1e-6}, tol=1e-12)
+G, Rr = info["G"], PhotoDriver._recomb(x, 1e-12, 0.0, 1.0)
+w_pc = max(abs(G - Rr - info["R_elec"]) / G, abs(G - Rr - info["R_hole"] - info["R_back"]) / G)
+print("   光阴极两条收支最大失衡 %.3e  %s" % (w_pc, "✓" if w_pc < 1e-10 else "❌"))

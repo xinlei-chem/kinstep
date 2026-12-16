@@ -51,6 +51,18 @@ All notable changes to KinSTEP are recorded here. The format follows
   direct comparison with AC voltammetry and impedance data. Validated against re-solved steady-state
   `dj/dU` and against a time-domain small-sine simulation with the transient solver. Covered by T19.
 
+- **Back-contact carrier extraction for photoelectrodes.** The pair-counted interface drain
+  `½·Σ(ν_cb + ν_vb)·r` is only right for a particulate photocatalyst, where both carriers are
+  consumed at the same surface. On a photoanode the surface consumes holes and the electrons leave
+  through the back contact, so that drain counts only half of the hole consumption. The new state
+  parameter `carrier_extraction` (`"none"`, `"electrons"` for a photoanode, `"holes"` for a
+  photocathode) closes the two balances separately: the minority-carrier balance
+  `G = R_rec + R_h,surf` fixes the splitting, and charge neutrality gives the extracted majority
+  flux `R_back = R_h,surf − R_e,surf`, so that `G = R_rec + R_e,surf + R_back` also holds.
+  `photo_steady` reports both residuals, `R_back`, the external current `j_back = e·Γ·R_back`, its
+  mismatch with the electro driver's `j_curr` when one is stacked, and whether the splitting hit
+  `qfl_max_eV`. Covered by T12 (8).
+
 ### Changed
 
 - `rate_constants()` now runs through the same compiled path as the solver (`compile_rates` +

@@ -63,7 +63,20 @@ and which measurement forced it.)
   电子收支 G = R_rec + R_e 与空穴收支 G = R_rec + R_h 在电中性（R_e = R_h）下合成上式。
   少了 ½ 时，低光强下只有一半的光生对被记账（R_e/G → 0.5），T12 ⑦ 守着这一条。
 
-量子产率：分母是**被吸收**的光子 ⇒ 内量子效率 IQE = R_surf / G；
+★ 按对计数只对**颗粒光催化剂**成立（电子、空穴都在同一表面消耗）。
+  **光电极**的多子由背接触进外电路，表面只耗少子：光阳极上 R_e,surf ≈ 0，
+  ½Σ 只记到空穴消耗率的一半。⇒ 参数 `carrier_extraction` 分开写两条收支：
+
+    'none'       颗粒：G = R_rec + ½(R_e,surf + R_h,surf)，并要求 R_e,surf = R_h,surf
+    'electrons'  光阳极：以少子求 x —— 空穴 G = R_rec + R_h,surf；
+                 背接触抽电子 R_e,back = R_h,surf − R_e,surf（半导体不能净充电），
+                 于是电子 G = R_rec + R_e,surf + R_e,back 同时闭合
+    'holes'      光阴极：对称，以电子求 x，R_h,back = R_e,surf − R_h,surf
+
+  外电路电流 j_back = e·Γ·R_back（光阳极为正）。T12 ⑧ 守着两条收支。
+
+量子产率：分母是**被吸收**的光子 ⇒ 内量子效率 IQE = 被收集的载流子 / G
+（颗粒是界面消耗的对数，光电极是背接触抽出的载流子数）；
 以**入射**光子为分母的表观量子产率 AQY = IQE · absorptance。
 
 两种模式
@@ -75,7 +88,7 @@ and which measurement forced it.)
 import numpy as np
 
 from ..driver import Driver, register_driver
-from ..units import K_B_EV
+from ..units import K_B_EV, Q_E
 
 
 @register_driver
@@ -93,6 +106,7 @@ class PhotoDriver(Driver):
         "beta_photo",          # 光生驱动力进入势垒的传递系数
         "photo_carrier_mode",  # 'given_qfl' | 'steady_carrier'
         "qfl_max_eV",          # 分裂上限（物理上不超过带隙），默认 photon_energy_eV
+        "carrier_extraction",  # 'none'（颗粒）| 'electrons'（光阳极）| 'holes'（光阴极）
     )
     step_params = ("nu_elec_cb", "nu_hole_vb")
     #: ★ 设计修正（T12 实现时发现）：**自洽放在求解器外层，不放进 modify_energies**。
@@ -102,7 +116,8 @@ class PhotoDriver(Driver):
     #     载流子收支由 `photo_steady()` 在外层做不动点迭代，**复用已验证的内核**。
     needs_theta = False
     is_additive = True
-    provides = ("IQE", "AQY", "qfl_eV", "carrier_n_rel", "carrier_p_rel", "G_photo", "R_recomb")
+    provides = ("IQE", "AQY", "qfl_eV", "carrier_n_rel", "carrier_p_rel", "G_photo", "R_recomb",
+                "R_back", "j_back")
 
     # ── 内部：把 x = ΔE/kT 换成能量修正 ──
     @staticmethod
@@ -189,7 +204,14 @@ class PhotoDriver(Driver):
     def observables(self, mech, solution, state):
         out = {}
         last = getattr(self, "_last", None)
-        pairs = pair_consumption(mech, solution["rate_net"])
+        mode = extraction_mode(self.get_param(state, "carrier_extraction", "none"))
+        cb = carrier_budget(mech, solution["rate_net"], mode)
+        pairs = cb["collected"]
+        if mode != "none":
+            out["R_back"] = cb["R_back"]
+            gs = self.get_param(state, "gamma_site_photo")
+            if gs:
+                out["j_back"] = Q_E * float(gs) * cb["R_back"]
         absb = float(self.get_param(state, "absorptance", 1.0))
         if last:
             f, x, kT = last["f"], last["x"], last["kT"]
@@ -228,6 +250,33 @@ def pair_consumption(mech, rate_net):
     nu = np.array([float(s.params.get("nu_elec_cb", 0.0)) + float(s.params.get("nu_hole_vb", 0.0))
                    for s in mech.steps])
     return 0.5 * float(np.sum(nu * rate))
+
+
+_EXTRACTION = ("none", "electrons", "holes")
+
+
+def extraction_mode(v):
+    m = str(v).lower()
+    if m not in _EXTRACTION:
+        raise ValueError("carrier_extraction 只能是 'none'（颗粒光催化剂）、'electrons'（光阳极，"
+                         "背接触抽电子）或 'holes'（光阴极，背接触抽空穴），收到 %r" % (v,))
+    return m
+
+
+def carrier_budget(mech, rate_net, mode="none"):
+    """界面与背接触的载流子去向（每位点每秒）。
+
+    返回 R_e（表面耗电子）、R_h（表面耗空穴）、R_back（背接触抽出的多子，
+    'none' 时为 0）、drain（定 x 的那条收支里的界面项）、collected（算 IQE 的分子）。"""
+    rate = np.asarray(rate_net, float)
+    R_e = float(sum(float(s.params.get("nu_elec_cb", 0.0)) * rate[i] for i, s in enumerate(mech.steps)))
+    R_h = float(sum(float(s.params.get("nu_hole_vb", 0.0)) * rate[i] for i, s in enumerate(mech.steps)))
+    if mode == "electrons":
+        return dict(R_e=R_e, R_h=R_h, R_back=R_h - R_e, drain=R_h, collected=R_h - R_e)
+    if mode == "holes":
+        return dict(R_e=R_e, R_h=R_h, R_back=R_e - R_h, drain=R_e, collected=R_e - R_h)
+    pairs = 0.5 * (R_e + R_h)
+    return dict(R_e=R_e, R_h=R_h, R_back=0.0, drain=pairs, collected=pairs)
 
 
 def quantum_yields(pairs, G_abs, absorptance):
@@ -276,8 +325,7 @@ def photo_steady(mech, en, state, p_gas=None, c_liq=None, drivers=None,
             "  全不给 = 载流子永不复合 ⇒ 分裂会一直涨到带隙上限，**那不是物理**。")
     x_max = float(ph.get_param(state, "qfl_max_eV",
                                ph.get_param(state, "photon_energy_eV", 3.0))) / kT
-    nu_cb = _np.array([float(s.params.get("nu_elec_cb", 0.0)) for s in mech.steps])
-    nu_vb = _np.array([float(s.params.get("nu_hole_vb", 0.0)) for s in mech.steps])
+    mode = extraction_mode(ph.get_param(state, "carrier_extraction", "none"))
     absb = float(ph.get_param(state, "absorptance", 1.0))
 
     def solve_at(x, guess=None):
@@ -294,15 +342,34 @@ def photo_steady(mech, en, state, p_gas=None, c_liq=None, drivers=None,
         r = solve_at(x, guess)
         if not r.converged:
             r = solve_at(x, None)
-        return pair_consumption(mech, r.rate_net), r
+        return carrier_budget(mech, r.rate_net, mode)["drain"], r
+
+    def summary(x, res, n_iter):
+        """两条收支各自的残差都由 rate_net 重算，不复用求根时的中间量。"""
+        cb = carrier_budget(mech, res.rate_net, mode)
+        R_rec = ph._recomb(x, k_bi, k_srh, f)
+        out = dict(G=G, R_rec=R_rec, R_surf=cb["drain"], n_iter=n_iter, qfl_eV=x * kT,
+                   R_elec=cb["R_e"], R_hole=cb["R_h"], R_back=cb["R_back"],
+                   carrier_extraction=mode, qfl_at_cap=bool(x >= x_max),
+                   electron_balance=(G - R_rec - cb["R_e"] - (cb["R_back"] if mode == "electrons" else 0.0)) / G,
+                   hole_balance=(G - R_rec - cb["R_h"] - (cb["R_back"] if mode == "holes" else 0.0)) / G,
+                   **quantum_yields(cb["collected"], G, absb))
+        gs = ph.get_param(state, "gamma_site_photo")
+        if mode != "none":
+            out["j_back"] = Q_E * float(gs) * cb["R_back"]
+            jc = res.obs.get("j_curr") if getattr(res, "obs", None) else None
+            if jc is not None and jc != 0.0:
+                # 挂了 electro：它按 nu_elec 数的外电路电流，必须等于背接触抽出的载流子
+                out["j_circuit_mismatch"] = abs(out["j_back"] - jc) / abs(jc)
+        return out
 
     d0, r0 = drain_at(0.0)
     if ph._recomb(0.0, k_bi, k_srh, f) + d0 >= G:
         if verbose:
             print("   暗态界面消耗已 ≥ G ⇒ ΔE_qfl = 0")
-        return r0, 0.0, dict(G=G, R_rec=0.0, R_surf=d0, n_iter=0, qfl_eV=0.0,
-                             R_elec=0.0, R_hole=0.0, charge_imbalance=0.0,
-                             **quantum_yields(d0, G, absb))
+        info = summary(0.0, r0, 0)
+        info["charge_imbalance"] = 0.0
+        return r0, 0.0, info
     guess = dict(r0.theta)
 
     # ★ 先用"只有复合"的方程算上界 —— 纯标量，**一次内核都不调**。
@@ -344,23 +411,29 @@ def photo_steady(mech, en, state, p_gas=None, c_liq=None, drivers=None,
     else:
         x = brentq(bal, 0.0, x_rec, xtol=tol * max(1.0, x_rec), rtol=max(tol, 1e-15),
                    maxiter=max_iter)
-    it = calls["n"]
     d, res = drain_at(x, calls["guess"])
-    # ★ 免费自检：**电子与空穴的界面消耗速率必须相等**（光催化剂不能净充电）。
-    #   与 Campbell 求和规则同性质：不依赖能量、不依赖机理细节，永远成立。
-    #   不相等 ⇒ 机理里的 nu_elec_cb / nu_hole_vb 配错了（这是最常见的一类错，
-    #   而且**不会报错**，只会给出一条看着合理的曲线）。
-    R_e = float(_np.sum(nu_cb * res.rate_net))
-    R_h = float(_np.sum(nu_vb * res.rate_net))
-    scale = max(abs(R_e), abs(R_h), 1e-300)
-    charge_imbalance = abs(R_e - R_h) / scale
-    info = dict(G=G, R_rec=ph._recomb(x, k_bi, k_srh, f), R_surf=d, n_iter=it,
-                qfl_eV=x * kT, R_elec=R_e, R_hole=R_h, charge_imbalance=charge_imbalance,
-                **quantum_yields(d, G, absb))
-    if charge_imbalance > 1e-6:
-        info["warning"] = (
-            "⚠ 电子与空穴的消耗速率不相等（%.3e vs %.3e，相对失衡 %.2e）——\n"
-            "   光催化剂会净充电，这在稳态下不可能。多半是某一步的 "
-            "nu_elec_cb / nu_hole_vb 配错了。" % (R_e, R_h, charge_imbalance))
+    info = summary(x, res, calls["n"])
+    R_e, R_h = info["R_elec"], info["R_hole"]
+    if mode == "none":
+        # ★ 免费自检：颗粒上**电子与空穴的界面消耗速率必须相等**（不能净充电）。
+        #   与 Campbell 求和规则同性质：不依赖能量、不依赖机理细节，永远成立。
+        #   不相等 ⇒ 机理里的 nu_elec_cb / nu_hole_vb 配错了（这是最常见的一类错，
+        #   而且**不会报错**，只会给出一条看着合理的曲线）。
+        #   光电极的差额由背接触补上（R_back），不在此列。
+        info["charge_imbalance"] = abs(R_e - R_h) / max(abs(R_e), abs(R_h), 1e-300)
+        if info["charge_imbalance"] > 1e-6:
+            info["warning"] = (
+                "⚠ 电子与空穴的消耗速率不相等（%.3e vs %.3e，相对失衡 %.2e）——\n"
+                "   光催化剂会净充电，这在稳态下不可能。多半是某一步的 "
+                "nu_elec_cb / nu_hole_vb 配错了；若是光电极，设 carrier_extraction。"
+                % (R_e, R_h, info["charge_imbalance"]))
+    else:
+        info["charge_imbalance"] = 0.0
+        if info["R_back"] < 0:
+            info["warning"] = (
+                "⚠ 背接触抽取为负（R_back = %.3e）：多子在从外电路**注入**，"
+                "表面消耗的多子比少子还多 —— 检查 carrier_extraction 与机理的符号。" % info["R_back"])
+    if info["qfl_at_cap"]:
+        info["warning"] = "\n".join(w for w in (info.get("warning"), "⚠ 分裂碰到上限 qfl_max_eV，收支没闭合。") if w)
     ph._last = dict(x=x, G=G, kT=kT, f=f, R_rec=info["R_rec"])
     return res, x, info
