@@ -20,6 +20,17 @@ All notable changes to KinSTEP are recorded here. The format follows
 - `transient()` gained a wall-clock budget (`budget_s`) checked inside the right-hand side, so an
   integration that never returns in a stiff corner now degrades to the next solver stage instead of
   hanging.
+- **Photocatalytic carrier balance counted each consumed electron–hole pair twice.** In
+  `photo_steady` the generation `G` (absorbed photons) and the recombination term are counted in
+  electron–hole pairs, but the interface drain was `Σ(ν_cb + ν_vb)·r`, the number of electrons plus
+  holes. The drain is now `½·Σ(ν_cb + ν_vb)·r`, so that the electron balance `G = R_rec + R_e` and
+  the hole balance `G = R_rec + R_h` both close. Before the fix only half of the absorbed photons
+  were accounted for at low flux (`R_e/G → 0.5`); the low- and high-flux limits of the light-intensity
+  exponent are unchanged, but the crossover and the absolute rates shift. Covered by T12 (7).
+- **Quantum yield renamed to what it is.** The quantity reported as `AQY` was divided by the
+  *absorbed* photon flux, i.e. the internal quantum efficiency. `photo_steady` and the photo driver
+  now report `IQE` (per absorbed photon) and `AQY` (per incident photon, `IQE × absorptance`).
+  Code that read `info["AQY"]` and meant the old value must read `info["IQE"]`.
 - **Missing `mpmath` no longer falls back silently to double precision.** When arbitrary precision is
   needed (`precision="high"`, or `"auto"` when double precision is judged insufficient) and `mpmath`
   is not installed, `steady_state` raises `kinstep.hp.HighPrecisionUnavailable`, whose message names

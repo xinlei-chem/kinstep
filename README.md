@@ -54,7 +54,7 @@ of catalysis it is solving:
 |---|---|---|
 | `thermal` | nothing (baseline) | — |
 | `electro` | `ΔG(U) = ΔG(0) − ν_e·e·U` (CHE / Butler–Volmer) | current density, Tafel slope |
-| `photo` | `ΔG = ΔG(dark) − ν·ΔE_qfl` (quasi-Fermi-level splitting) | apparent quantum yield, carrier densities |
+| `photo` | `ΔG = ΔG(dark) − ν·ΔE_qfl` (quasi-Fermi-level splitting) | internal (IQE) and apparent (AQY) quantum yield, carrier densities |
 | `sono` | **not the energies but the operating point itself** (cavitation hot spots as weighted sub-states) | — |
 | `field` | dipole + polarizability field effect | — |
 

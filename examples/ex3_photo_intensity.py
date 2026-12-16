@@ -29,19 +29,20 @@ def st(flux):
                 recomb_rate_const=1.0e-17, photo_carrier_mode="steady_carrier")
 
 flux = np.logspace(13, 26, 14)
-rate, qfl, aqy, imb = [], [], [], []
+rate, qfl, iqe, imb = [], [], [], []
 for F in flux:
     r, x, info = photo_steady(mech, en, st(F), p_gas=PG, c_liq=CL, tol=1e-9)
     rate.append(abs(r.rate_net[1])); qfl.append(info["qfl_eV"])
-    aqy.append(info["AQY"]); imb.append(info["charge_imbalance"])
+    iqe.append(info["IQE"]); imb.append(info["charge_imbalance"])
 rate = np.array(rate)
 slope = np.gradient(np.log10(rate), np.log10(flux))
-print("\n   光子流(m⁻²s⁻¹)   ΔE_qfl(eV)   速率(s⁻¹)      AQY        局域幂指数")
+# IQE 以被吸收的光子为分母；以入射光子为分母的 AQY = IQE × absorptance（info["AQY"]）
+print("\n   光子流(m⁻²s⁻¹)   ΔE_qfl(eV)   速率(s⁻¹)      IQE        局域幂指数")
 for i in range(0, len(flux), 2):
     print("   %.2e        %.4f      %.4e   %.3e   %.4f"
-          % (flux[i], qfl[i], rate[i], aqy[i], slope[i]))
+          % (flux[i], qfl[i], rate[i], iqe[i], slope[i]))
 print("\n   低光强端幂指数 %.4f（文献：一级）" % slope[:3].mean())
 print("   高光强端幂指数 %.4f（文献：半级，Turchi & Ollis 1990）" % slope[-3:].mean())
-print("   AQY 从 %.3f 降到 %.2e —— 高光强下光子被复合浪费，正是半级的物理来源"
-      % (aqy[0], aqy[-1]))
+print("   IQE 从 %.3f 降到 %.2e —— 高光强下光子被复合浪费，正是半级的物理来源"
+      % (iqe[0], iqe[-1]))
 print("   电荷守恒自检：最大失衡 %.2e" % max(imb))

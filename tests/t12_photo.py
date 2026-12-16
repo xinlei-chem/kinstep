@@ -86,24 +86,24 @@ print("   复合项 R_rec(0) = %.3e  ✓ 暗态精确为零" % ph0._recomb(0.0, 
 
 print("\n══ ② ★★ 光强幂律：指数必须自己从 1 走到 0.5 ══")
 fluxes = np.logspace(13, 26, 14)
-rates, qfl, aqy, imb = [], [], [], []
+rates, qfl, iqe, imb = [], [], [], []
 for F in fluxes:
     res, x, info = photo_steady(mech, en, base_state(F), p_gas=PG, c_liq=CL, tol=1e-9)
     rates.append(abs(res.rate_net[1])); qfl.append(info["qfl_eV"])
-    aqy.append(info["AQY"]); imb.append(info["charge_imbalance"])
+    iqe.append(info["IQE"]); imb.append(info["charge_imbalance"])
 rates = np.array(rates)
 lf, lr = np.log10(fluxes), np.log10(rates)
 slope = np.gradient(lr, lf)
-print("   光子流         ΔE_qfl(eV)   速率(s⁻¹)      AQY        局域幂指数")
+print("   光子流         ΔE_qfl(eV)   速率(s⁻¹)      IQE        局域幂指数")
 for i in range(len(fluxes)):
     print("   %.2e      %.4f      %.4e   %.3e   %.4f"
-          % (fluxes[i], qfl[i], rates[i], aqy[i], slope[i]))
+          % (fluxes[i], qfl[i], rates[i], iqe[i], slope[i]))
 lo_n, hi_n = slope[:3].mean(), slope[-3:].mean()
 print("   ⇒ 低光强端 %.4f（应→1）；高光强端 %.4f（应→0.5）" % (lo_n, hi_n))
 ok2 = abs(lo_n - 1.0) < 0.06 and abs(hi_n - 0.5) < 0.06
 print("   %s" % ("✓ 两个极限都复现，而且是算出来的不是输入的" if ok2 else "❌ 幂律不对"))
-print("   ★ AQY 从 %.3f 降到 %.3e —— 高光强下光子被复合浪费掉，这正是半级的物理来源"
-      % (aqy[0], aqy[-1]))
+print("   ★ IQE 从 %.3f 降到 %.3e —— 高光强下光子被复合浪费掉，这正是半级的物理来源"
+      % (iqe[0], iqe[-1]))
 
 print("\n══ ③ 免费自检：电子与空穴消耗速率必须相等 ══")
 print("   %d 个光强点的最大电荷失衡 = %.3e  %s"
@@ -178,3 +178,34 @@ for F in np.logspace(14, 24, 6):
     print("   %-10.2e %-14.4e %-16.9f %-14.9f %.3e"
           % (F, G, info["qfl_eV"], closed, dev))
 print("   ⇒ 最大相对差 %.3e  %s" % (worst, "✓ 与闭式解一致" if worst < 1e-8 else "❌"))
+
+print("\n══ ⑦ ★ 载流子按对记账：电子、空穴各自的收支都要闭合 ══")
+# G 按被吸收的光子计（一个光子一对载流子），R_rec 也按对计，所以界面消耗必须按对计：
+#   电子 G = R_rec + R_e，空穴 G = R_rec + R_h。把电子与空穴的消耗相加而不除以 2，
+#   每对被记两次：低光强、复合可忽略时 R_e/G 停在 0.5 —— 一半的光生对凭空消失。
+# 两个机理：一步同时吃 1 e⁻ + 1 h⁺（最容易出错的情形），以及上面电子、空穴分在两步的水分解。
+from kinstep.drivers.photo import PhotoDriver                # noqa: E402
+m_eh = M.from_text("Sp_A + * <-> Sp_A*\nSp_A* -> Sp_B + *   {nu_elec_cb: 1, nu_hole_vb: 1}\n",
+                   species_formula={"A": "C2H4O", "B": "C2H4O"})
+en_eh = energetics_from_arrays(m_eh, np.array([0.10, 1.20]), np.array([-0.10, -0.50]))
+worst_e = worst_h = worst_q = 0.0
+iqe_low = None
+for tag, mm, ee, pg, cl, kbi in (("1 步吃 e⁻+h⁺", m_eh, en_eh, {"A": 1.0, "B": 1e-6}, None, 1e-12),
+                                  ("水分解（分两步）", mech, en, PG, CL, 1e-17)):
+    for F in (1e14, 1e18, 1e22):
+        st = base_state(F, recomb_rate_const=kbi)
+        res, x, info = photo_steady(mm, ee, st, p_gas=pg, c_liq=cl, tol=1e-12)
+        G, Rr = info["G"], PhotoDriver._recomb(x, kbi, 0.0, 0.5)
+        be, bh = abs(G - Rr - info["R_elec"]) / G, abs(G - Rr - info["R_hole"]) / G
+        q = abs(info["AQY"] / (info["IQE"] * st["absorptance"]) - 1.0)
+        worst_e, worst_h, worst_q = max(worst_e, be), max(worst_h, bh), max(worst_q, q)
+        if mm is m_eh and F == 1e14:
+            iqe_low = info["IQE"]
+        print("   %-14s flux=%.0e  电子收支失衡 %.2e  空穴 %.2e  IQE %.6f  AQY %.6f"
+              % (tag, F, be, bh, info["IQE"], info["AQY"]))
+print("   电子收支最大失衡 %.3e  %s" % (worst_e, "✓" if worst_e < 1e-8 else "❌"))
+print("   空穴收支最大失衡 %.3e  %s" % (worst_h, "✓" if worst_h < 1e-8 else "❌"))
+print("   低光强 IQE（1 步吃 e⁻+h⁺，复合可忽略）= %.8f，应 → 1  %s"
+      % (iqe_low, "✓" if abs(iqe_low - 1.0) < 1e-4 else "❌"))
+print("   AQY = IQE × absorptance（入射 vs 吸收光子）最大偏差 %.3e  %s"
+      % (worst_q, "✓" if worst_q < 1e-14 else "❌"))

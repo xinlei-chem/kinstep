@@ -294,15 +294,15 @@ OH* -> OH(l) + *            {nu_hole_vb: 1}
 """)
     en2 = energetics_from_arrays(m2, np.array([0.20, 1.35, 0.50]),
                                  np.array([-0.30, 0.25, -0.35]))
-    flux = np.logspace(13, 26, 20); rate = []; aqy = []
+    flux = np.logspace(13, 26, 20); rate = []; iqe = []
     for F in flux:
         st = dict(T_K=300.0, photon_flux=F, absorptance=0.5, gamma_site_photo=1.5e19,
                   photon_energy_eV=3.2, qfl_frac_n=0.5, recomb_rate_const=1.0e-17,
                   photo_carrier_mode="steady_carrier")
         r, x, info = photo_steady(m2, en2, st, p_gas={"H2": 1e-6},
                                   c_liq={"H2O": 1.0, "OH": 1e-9}, tol=1e-9)
-        rate.append(abs(r.rate_net[1])); aqy.append(info["AQY"])
-    rate = np.array(rate); aqy = np.array(aqy)
+        rate.append(abs(r.rate_net[1])); iqe.append(info["IQE"])   # 分母是被吸收的光子
+    rate = np.array(rate); iqe = np.array(iqe)
     sl = np.gradient(np.log10(rate), np.log10(flux))
     ax.loglog(flux, rate, "o-", ms=2.4, lw=1.2, color=C["ph"])
     ax.set_xlabel(r"photon flux (m$^{-2}$ s$^{-1}$)")
@@ -317,8 +317,8 @@ OH* -> OH(l) + *            {nu_hole_vb: 1}
     style(ax); ax.set_title("(b) photo — intensity law", fontsize=7.6, weight="bold",
                             loc="left", pad=3)
     np.savetxt(os.path.join(SI, "fig3b_photo_powerlaw.dat"),
-               np.column_stack([flux, rate, aqy, sl]),
-               header="photon_flux  rate  AQY  local_order")
+               np.column_stack([flux, rate, iqe, sl]),
+               header="photon_flux  rate  IQE  local_order")
 
     print("    (b) done %.1fs; (c) sono..." % (_t.time()-_t0), flush=True); _t0=_t.time()
     ax = axs[1, 0]

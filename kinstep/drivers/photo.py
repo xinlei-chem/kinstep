@@ -49,13 +49,22 @@ and which measurement forced it.)
     n/n_dark = exp(f·x) ,   p/p_dark = exp((1−f)·x) ,   f = qfl_frac_n
     ⇒ np/(n_dark·p_dark) = exp(x)                      （与 n·p = n_i²·e^x 一致）
 
-    产生（每位点每秒）  G = absorptance · photon_flux / gamma_site_photo
+三项都按**电子–空穴对**计（每位点每秒）：
+
+    产生  G = absorptance · photon_flux / gamma_site_photo     （一个被吸收的光子产生一对）
     复合  R_rec(x) = k_bi·(e^x − 1)  +  k_srh·(e^x − 1)/(e^{f x} + e^{(1−f)x})
           —— 两项**在暗态都精确为零**（这是正确的暗极限，不是近似）；
              高注入下第二项 → e^{0.5x}（即 ∝ 载流子浓度），正是 SRH 的高注入行为。
-    界面消耗  R_surf(x, θ) = Σ_s (ν_cb[s] + ν_vb[s])·r_net[s]
+    界面消耗  R_surf(x, θ) = ½·Σ_s (ν_cb[s] + ν_vb[s])·r_net[s]
 
     稳态：**G = R_rec(x) + R_surf(x, θ)**  → 解 x
+
+★ R_surf 前面的 ½：Σ(ν_cb + ν_vb)·r 数的是**载流子个数**（电子 + 空穴），一对载流子被算两次。
+  电子收支 G = R_rec + R_e 与空穴收支 G = R_rec + R_h 在电中性（R_e = R_h）下合成上式。
+  少了 ½ 时，低光强下只有一半的光生对被记账（R_e/G → 0.5），T12 ⑦ 守着这一条。
+
+量子产率：分母是**被吸收**的光子 ⇒ 内量子效率 IQE = R_surf / G；
+以**入射**光子为分母的表观量子产率 AQY = IQE · absorptance。
 
 两种模式
 --------
@@ -93,7 +102,7 @@ class PhotoDriver(Driver):
     #     载流子收支由 `photo_steady()` 在外层做不动点迭代，**复用已验证的内核**。
     needs_theta = False
     is_additive = True
-    provides = ("AQY", "qfl_eV", "carrier_n_rel", "carrier_p_rel", "G_photo", "R_recomb")
+    provides = ("IQE", "AQY", "qfl_eV", "carrier_n_rel", "carrier_p_rel", "G_photo", "R_recomb")
 
     # ── 内部：把 x = ΔE/kT 换成能量修正 ──
     @staticmethod
@@ -180,9 +189,8 @@ class PhotoDriver(Driver):
     def observables(self, mech, solution, state):
         out = {}
         last = getattr(self, "_last", None)
-        rate = np.asarray(solution["rate_net"], float)
-        n_e = sum(float(s.params.get("nu_elec_cb", 0.0)) * rate[i]
-                  for i, s in enumerate(mech.steps))
+        pairs = pair_consumption(mech, solution["rate_net"])
+        absb = float(self.get_param(state, "absorptance", 1.0))
         if last:
             f, x, kT = last["f"], last["x"], last["kT"]
             out["qfl_eV"] = x * kT
@@ -190,18 +198,18 @@ class PhotoDriver(Driver):
             out["carrier_p_rel"] = float(np.exp(min((1.0 - f) * x, 700.0)))
             out["G_photo"] = last["G"]
             out["R_recomb"] = last["R_rec"]
-            out["AQY"] = abs(n_e) / last["G"] if last["G"] else float("nan")
+            G = last["G"]
         else:
             dq = self.get_param(state, "qfl_split_eV")
             if dq is not None:
                 out["qfl_eV"] = float(dq)
             flux = self.get_param(state, "photon_flux")
             gs = self.get_param(state, "gamma_site_photo")
-            if flux and gs:
-                absb = float(self.get_param(state, "absorptance", 1.0))
-                G = absb * float(flux) / float(gs)
+            G = absb * float(flux) / float(gs) if flux and gs else None
+            if G is not None:
                 out["G_photo"] = G
-                out["AQY"] = abs(n_e) / G if G else float("nan")
+        if G is not None:
+            out.update(quantum_yields(pairs, G, absb))
         return out
 
     def validate(self, mech):
@@ -210,6 +218,24 @@ class PhotoDriver(Driver):
             raise ValueError(
                 "启用了 photo driver，但没有任何一步标了 nu_elec_cb / nu_hole_vb。\n"
                 "  在机理里这样写： A* + e-(cb) -> A-*   {nu_elec_cb: 1}")
+
+
+def pair_consumption(mech, rate_net):
+    """界面消耗的电子–空穴对数（每位点每秒）：½·Σ(ν_cb + ν_vb)·r_net。
+
+    电子与空穴各算一半；电中性（R_e = R_h）时它就等于 R_e，也等于 R_h。"""
+    rate = np.asarray(rate_net, float)
+    nu = np.array([float(s.params.get("nu_elec_cb", 0.0)) + float(s.params.get("nu_hole_vb", 0.0))
+                   for s in mech.steps])
+    return 0.5 * float(np.sum(nu * rate))
+
+
+def quantum_yields(pairs, G_abs, absorptance):
+    """IQE 以被吸收的光子为分母；AQY 以入射光子为分母（= IQE·absorptance）。"""
+    if not G_abs:
+        return dict(IQE=float("nan"), AQY=float("nan"))
+    iqe = abs(pairs) / G_abs
+    return dict(IQE=iqe, AQY=iqe * float(absorptance))
 
 
 # ══════════════════════ 外层：载流子收支自洽 ══════════════════════
@@ -252,7 +278,7 @@ def photo_steady(mech, en, state, p_gas=None, c_liq=None, drivers=None,
                                ph.get_param(state, "photon_energy_eV", 3.0))) / kT
     nu_cb = _np.array([float(s.params.get("nu_elec_cb", 0.0)) for s in mech.steps])
     nu_vb = _np.array([float(s.params.get("nu_hole_vb", 0.0)) for s in mech.steps])
-    nu_tot = nu_cb + nu_vb
+    absb = float(ph.get_param(state, "absorptance", 1.0))
 
     def solve_at(x, guess=None):
         st = dict(state)
@@ -268,15 +294,15 @@ def photo_steady(mech, en, state, p_gas=None, c_liq=None, drivers=None,
         r = solve_at(x, guess)
         if not r.converged:
             r = solve_at(x, None)
-        return float(_np.sum(nu_tot * r.rate_net)), r
+        return pair_consumption(mech, r.rate_net), r
 
     d0, r0 = drain_at(0.0)
     if ph._recomb(0.0, k_bi, k_srh, f) + d0 >= G:
         if verbose:
             print("   暗态界面消耗已 ≥ G ⇒ ΔE_qfl = 0")
-        return r0, 0.0, dict(G=G, R_rec=0.0, R_surf=d0, n_iter=0,
-                             qfl_eV=0.0, AQY=abs(d0) / G if G else float("nan"),
-                             R_elec=0.0, R_hole=0.0, charge_imbalance=0.0)
+        return r0, 0.0, dict(G=G, R_rec=0.0, R_surf=d0, n_iter=0, qfl_eV=0.0,
+                             R_elec=0.0, R_hole=0.0, charge_imbalance=0.0,
+                             **quantum_yields(d0, G, absb))
     guess = dict(r0.theta)
 
     # ★ 先用"只有复合"的方程算上界 —— 纯标量，**一次内核都不调**。
@@ -329,8 +355,8 @@ def photo_steady(mech, en, state, p_gas=None, c_liq=None, drivers=None,
     scale = max(abs(R_e), abs(R_h), 1e-300)
     charge_imbalance = abs(R_e - R_h) / scale
     info = dict(G=G, R_rec=ph._recomb(x, k_bi, k_srh, f), R_surf=d, n_iter=it,
-                qfl_eV=x * kT, AQY=abs(d) / G if G else float("nan"),
-                R_elec=R_e, R_hole=R_h, charge_imbalance=charge_imbalance)
+                qfl_eV=x * kT, R_elec=R_e, R_hole=R_h, charge_imbalance=charge_imbalance,
+                **quantum_yields(d, G, absb))
     if charge_imbalance > 1e-6:
         info["warning"] = (
             "⚠ 电子与空穴的消耗速率不相等（%.3e vs %.3e，相对失衡 %.2e）——\n"

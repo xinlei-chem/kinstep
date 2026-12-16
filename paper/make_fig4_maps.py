@@ -189,7 +189,7 @@ def row_photo():
     KR = np.logspace(-18.0, -14.0, NYP)
     QFL = np.full((NYP, NXP), np.nan)
     RATE = np.full((NYP, NXP), np.nan)
-    AQY = np.full((NYP, NXP), np.nan)
+    IQE = np.full((NYP, NXP), np.nan)        # 内量子效率：分母是被吸收的光子
     t0 = time.time()
     for j, kr in enumerate(KR):
         for i, F in enumerate(FX):
@@ -201,7 +201,7 @@ def row_photo():
                 r, x, info = photo_steady(mech, en, st, p_gas=PG, c_liq=CL, tol=1e-9)
                 QFL[j, i] = info["qfl_eV"]
                 RATE[j, i] = abs(r.rate_net[1])
-                AQY[j, i] = info["AQY"]
+                IQE[j, i] = info["IQE"]
             except Exception:
                 pass
         if (j + 1) % max(1, NYP // 5) == 0:
@@ -214,7 +214,7 @@ def row_photo():
         if ok.sum() > 3:
             SLOPE[j, ok] = np.gradient(np.log10(RATE[j, ok]), lf[ok])
     _log(f"  光催化完成 {np.isfinite(RATE).sum()}/{RATE.size} 点，{time.time()-t0:.0f} s")
-    return dict(x=FX, y=KR, qfl=QFL, rate=RATE, aqy=AQY, slope=SLOPE)
+    return dict(x=FX, y=KR, qfl=QFL, rate=RATE, iqe=IQE, slope=SLOPE)
 
 
 # ════════════════════════════════════════════════════════════════════
@@ -433,7 +433,7 @@ def save_data(TH_, EL_, PH_, SO_):
         el_U=EL_["x"], el_pH=EL_["y"], el_j=EL_["j"],
         el_thH=EL_["th_H"], el_tafel=EL_["tafel"],
         ph_flux=PH_["x"], ph_krec=PH_["y"], ph_qfl=PH_["qfl"],
-        ph_rate=PH_["rate"], ph_aqy=PH_["aqy"], ph_slope=PH_["slope"],
+        ph_rate=PH_["rate"], ph_iqe=PH_["iqe"], ph_slope=PH_["slope"],
         so_f=SO_["x"], so_T=SO_["y"], so_rate=SO_["rate"],
         so_ratio=SO_["ratio"], so_sel=SO_["sel"])
     # 文本版：每行一个 (x, y, 值…)，Origin / gnuplot 直接可读
@@ -452,7 +452,7 @@ def save_data(TH_, EL_, PH_, SO_):
     dump("fig4b_electro.dat", EL_["x"], EL_["y"],
          {"j": EL_["j"], "theta_H": EL_["th_H"], "tafel_mV": EL_["tafel"]})
     dump("fig4c_photo.dat", PH_["x"], PH_["y"],
-         {"qfl_eV": PH_["qfl"], "rate": PH_["rate"], "AQY": PH_["aqy"],
+         {"qfl_eV": PH_["qfl"], "rate": PH_["rate"], "IQE": PH_["iqe"],
           "slope": PH_["slope"]})
     dump("fig4d_sono.dat", SO_["x"], SO_["y"],
          {"rate": SO_["rate"], "ratio": SO_["ratio"], "selectivity": SO_["sel"]})
@@ -501,7 +501,7 @@ def load_data():
             dict(x=z["el_U"], y=z["el_pH"], j=z["el_j"],
                  th_H=z["el_thH"], tafel=z["el_tafel"]),
             dict(x=z["ph_flux"], y=z["ph_krec"], qfl=z["ph_qfl"],
-                 rate=z["ph_rate"], aqy=z["ph_aqy"], slope=z["ph_slope"]),
+                 rate=z["ph_rate"], iqe=z["ph_iqe"], slope=z["ph_slope"]),
             dict(x=z["so_f"], y=z["so_T"], rate=z["so_rate"],
                  ratio=z["so_ratio"], sel=z["so_sel"]))
 

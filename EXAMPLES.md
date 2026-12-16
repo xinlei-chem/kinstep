@@ -93,17 +93,17 @@ G = R_rec(ΔE_qfl) + R_surf(ΔE_qfl, θ)
 **Actual output**
 
 ```
-photon flux (m^-2 s^-1)   dE_qfl(eV)   rate(s^-1)     AQY         local exponent
-1.00e+13                  0.3696       1.6666e-07     1.000e+00   0.9998
-1.00e+17                  0.8300       1.2272e-03     7.363e-01   0.7893
-1.00e+21                  1.1022       2.3728e-01     1.424e-02   0.5044
-1.00e+25                  1.3407       2.3895e+01     1.434e-04   0.5000
+photon flux (m^-2 s^-1)   dE_qfl(eV)   rate(s^-1)     IQE         local exponent
+1.00e+13                  0.4055       3.3327e-07     9.998e-01   0.9992
+1.00e+17                  0.8463       1.6821e-03     5.046e-01   0.6867
+1.00e+21                  1.1024       2.3814e-01     7.144e-03   0.5022
+1.00e+25                  1.3407       2.3896e+01     7.169e-05   0.5000
 
-low-flux exponent  0.9963  (literature: first order)
+low-flux exponent  0.9874  (literature: first order)
 high-flux exponent 0.5000  (literature: half order, Turchi & Ollis 1990)
-AQY falls from 1.000 to 4.53e-05 - at high flux photons are wasted to recombination,
+IQE falls from 1.000 to 2.27e-05 - at high flux photons are wasted to recombination,
 which is the physical origin of the half-order regime
-charge-balance self-check: largest imbalance 7.51e-16
+charge-balance self-check: largest imbalance 7.59e-16
 ```
 
 **Why this example makes the case for MKM:** the empirical practice is to fit a power law

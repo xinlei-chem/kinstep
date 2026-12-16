@@ -47,7 +47,7 @@ kinstep run   her.kinstep.toml --drc
    |---|---|---|
    | `thermal` | 什么都不改（基线） | — |
    | `electro` | `ΔG(U) = ΔG(0) − ν_e·e·U`（CHE/BV） | 电流密度、Tafel 斜率 |
-   | `photo` | `ΔG = ΔG(暗) − ν·ΔE_qfl`（准费米能级分裂） | AQY、载流子浓度 |
+   | `photo` | `ΔG = ΔG(暗) − ν·ΔE_qfl`（准费米能级分裂） | 内量子效率 IQE、表观量子产率 AQY、载流子浓度 |
    | `sono` | **不改能量，改工况本身**（空化热点多工况加权） | — |
    | `field` | 偶极 + 极化率的场效应 | — |
 
