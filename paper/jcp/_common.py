@@ -22,6 +22,24 @@ NH3_P = {"H2": 75.0, "N2": 25.0, "NH3": 1.0}
 # CATKINAS 例题的输入常数（手抄位数；TABLE S6a 表注 a) 讨论这几位的影响）
 KT_CATKINAS, A_PRE_CATKINAS, T_NOM_CATKINAS = 0.057994719627, 1.402306113158e13, 673.0
 
+# 析氢（Volmer、Heyrovsky、Tafel），FIG. 3(a) 与 FIG. 4(b) 共用。三步都可逆。
+# 反应自由能是 0 V vs SHE、a(H⁺) = 1、p(H₂) = 1 bar 下的值，取 ΔG_H* = −0.10 eV：
+# Volmer ΔG_H*，Heyrovsky −ΔG_H*，Tafel −2ΔG_H*，所以两条路径的总反应 2H⁺ + 2e⁻ → H₂ 的 ΔG 都是 0，
+# 平衡电位落在 0 V vs RHE。pH 只经 H⁺ 活度进入，Nernst 关系由此自动成立。
+HER_TEXT = ("H+ + e- + * <-> H*            {beta_ct: 0.5}\n"
+            "H* + H+ + e- <-> H2 + *       {beta_ct: 0.5}\n"
+            "2H* <-> H2 + 2*\n")
+HER_DG_H = -0.10
+HER_GA = (0.45, 0.60, 0.75)                                 # 正向活化自由能（eV），0 V vs SHE
+HER_DG = (HER_DG_H, -HER_DG_H, -2.0 * HER_DG_H)
+HER_T, HER_P_H2, HER_GAMMA = 298.15, 1.0, 2.2e-5          # K、bar、位点面密度 mol m⁻²
+
+
+def u_she(u_rhe, pH, T_K=HER_T):
+    """RHE 标度的电位换成 SHE：U_SHE = U_RHE − (k_BT ln10 / e)·pH。"""
+    from kinstep.units import K_B_EV, LN10
+    return u_rhe - K_B_EV * T_K * LN10 * pH
+
 
 def t_eq():
     """CATKINAS 的 k_BT 换算成 KinSTEP 的温度（两边 k_B 取值不同，见 SI TABLE S3）。"""

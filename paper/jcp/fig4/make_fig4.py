@@ -4,13 +4,14 @@ r"""FIG. 4：工况图。(a) 合成氨 T × P；(b) 析氢 U × pH；(c) 光催�
 产出（写在本目录）：
   fig4_maps.npz       三行的网格与各量（键名以 a_/b_/c_ 开头），作图用
   fig4a_thermal.csv   T, P, 净速率, θ_H*, 空位分数                       （48 × 36 = 1728 行）
-  fig4b_electro.csv   U, pH, j, log10|j|, θ_H*, |Tafel 斜率|（≥ 400 留空） （48 × 36 = 1728 行）
+  fig4b_electro.csv   U_RHE, pH, U_SHE, j, log10|j|, θ_H*, |Tafel 斜率|（≥ 400 留空）（48 × 36 = 1728 行）
+  fig4b_drc.csv       U_RHE, pH, 电流对 Volmer、Heyrovsky、Tafel 过渡态的速率控制度、控速步（12 × 9 = 108 行）
   fig4c_photo.csv     光通量, k_rec, ΔE_qfl, 速率, log10 速率, IQE, 局部级数 （32 × 24 = 768 行）
   numbers.json        正文 V A–C 引用的统计量
 CSV 为长表：第一行列名，第二行单位；空单元格是该点没有定义的量（不是 0）。
 
-    python paper/jcp/fig4/make_fig4.py            # 三行，约 20 分钟
-    python paper/jcp/fig4/make_fig4.py b          # 只算一行；numbers.json 只在三行都算时重写
+    python paper/jcp/fig4/make_fig4.py            # 三行，约 15 分钟
+    python paper/jcp/fig4/make_fig4.py b          # 只算一行；npz 与 numbers.json 里其余行保持不变
 """
 import csv
 import json
@@ -20,13 +21,13 @@ import time
 import warnings
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from _common import env                                          # noqa: E402
+from _common import HER_DG, HER_GA, HER_GAMMA, HER_P_H2, HER_T, HER_TEXT, env, u_she   # noqa: E402
 
 import numpy as np                                               # noqa: E402
 
 import kinstep.drivers                                           # noqa: E402,F401
 from kinstep import mech as M                                    # noqa: E402
-from kinstep.analyze import energetics_from_arrays, tafel_slope  # noqa: E402
+from kinstep.analyze import drc, energetics_from_arrays, tafel_slope   # noqa: E402
 from kinstep.driver import DriverStack, make_driver              # noqa: E402
 from kinstep.drivers.photo import photo_steady                   # noqa: E402
 from kinstep.scaling import from_table                           # noqa: E402
@@ -38,6 +39,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 NX, NY = 48, 36            # (a)、(b)
 NXP, NYP = 32, 24          # (c)
 TAFEL_MAX = 400.0          # mV/dec；超过的在图中截掉，也不进统计
+DRC_STRIDE = 4             # (b) 每 4 × 4 个格点算一次速率控制度
+STEPS = ("Volmer", "Heyrovsky", "Tafel")
 
 
 def failed(name, bad):
@@ -82,34 +85,39 @@ def row_a():
 
 
 def row_b():
-    """两步析氢，U × pH；Tafel 斜率沿 U 方向求。"""
-    mech = M.from_text("H+ + e- + * <-> H*            {beta_ct: 0.5}\n"
-                       "H* + H+ + e- -> H2 + *        {beta_ct: 0.5}\n"
-                       "2H* -> H2 + 2*\n")
-    en = energetics_from_arrays(mech, np.array([0.45, 0.60, 0.75]), np.array([-0.10, -0.30, -0.20]))
-    el = DriverStack([make_driver("electro", U_ref="SHE", gamma_site=2.2e-5)])
-    US = np.linspace(-0.40, -0.02, NX)
-    PHS = np.linspace(0.0, 14.0, NY)
+    """析氢（Volmer、Heyrovsky、Tafel 三步可逆），酸性段 pH 0–4 × 阴极侧电位 −0.40…−0.02 V vs RHE。
+    Tafel 斜率沿 U 方向求。每隔 DRC_STRIDE 个格点另算一次电流的速率控制度，标出控速步。"""
+    mech = M.from_text(HER_TEXT)
+    en = energetics_from_arrays(mech, np.array(HER_GA), np.array(HER_DG))
+    el = DriverStack([make_driver("electro", U_ref="SHE", gamma_site=HER_GAMMA)])
+    US = np.linspace(-0.40, -0.02, NX)                 # V vs RHE
+    PHS = np.linspace(0.0, 4.0, NY)
     J, TH, TAF = (np.full((NY, NX), np.nan) for _ in range(3))
+    XJ = np.full((NY, NX, 3), np.nan)                  # 电流对三步过渡态的速率控制度
     bad = []
     for j, pH in enumerate(PHS):
         guess = None
         for i, U in enumerate(US):
+            st = dict(T_K=HER_T, U_elec=float(u_she(U, pH)))
+            kw = dict(p_gas={"H2": HER_P_H2}, c_liq={"H+": 10.0 ** (-pH)})
             try:
-                r = steady_state(mech, en, state=dict(T_K=298.15, U_elec=float(U)), driver=el,
-                                 p_gas={"H2": 1.0}, c_liq={"H+": 10.0 ** (-pH)}, theta_guess=guess,
+                r = steady_state(mech, en, state=st, driver=el, theta_guess=guess,
                                  ladder=("newton",) if guess else ("ode", "newton"),
-                                 tol=1e-12, precision="auto", strict_energy=False)
+                                 tol=1e-12, precision="auto", strict_energy=False, **kw)
             except Exception as e:                    # noqa: BLE001
                 bad.append((round(float(U), 3), round(float(pH), 2), type(e).__name__))
                 guess = None
                 continue
             guess = dict(r.theta)
             J[j, i], TH[j, i] = r.obs["j_curr"], r.theta["H*"]
+            if j % DRC_STRIDE == 0 and i % DRC_STRIDE == 0:
+                d = drc(mech, en, st, driver=el, base=r, delta=1e-3, **kw)
+                r1, r2 = r.rate_net[0], r.rate_net[1]          # 电流 ∝ r1 + r2（每步一个电子）
+                XJ[j, i] = (r1 * d.X_B[:, 0] + r2 * d.X_B[:, 1]) / (r1 + r2)
         with np.errstate(all="ignore"):
             TAF[j] = 1000.0 * np.asarray(tafel_slope(US, J[j]), float)      # V/dec → mV/dec
     failed("(b)", bad)
-    return dict(U=US, pH=PHS, j=J, thH=TH, tafel=TAF)
+    return dict(U=US, pH=PHS, j=J, thH=TH, tafel=TAF, xV=XJ[..., 0], xH=XJ[..., 1], xT=XJ[..., 2])
 
 
 def row_c():
@@ -157,7 +165,7 @@ def write_csv(name, names, units, x, y, cols):
 
 
 def save(rows):
-    keys = {"a": ("T", "P", "rate", "thH", "thV"), "b": ("U", "pH", "j", "thH", "tafel"),
+    keys = {"a": ("T", "P", "rate", "thH", "thV"), "b": ("U", "pH", "j", "thH", "tafel", "xV", "xH", "xT"),
             "c": ("flux", "krec", "qfl", "rate", "iqe", "order")}
     old = dict(np.load(os.path.join(HERE, "fig4_maps.npz"))) if os.path.exists(os.path.join(HERE, "fig4_maps.npz")) else {}
     for r, d in rows.items():
@@ -172,9 +180,19 @@ def save(rows):
         with np.errstate(all="ignore"):
             lj = np.log10(np.abs(b["j"]))
             taf = np.where(np.abs(b["tafel"]) < TAFEL_MAX, np.abs(b["tafel"]), np.nan)
-        write_csv("fig4b_electro.csv", ["U", "pH", "j", "log10|j|", "theta_H*", "Tafel slope |dU/dlog|j||"],
-                  ["V vs SHE", "", "A m^-2", "log10(A m^-2)", "", "mV dec^-1"], b["U"], b["pH"],
-                  [b["j"], lj, b["thH"], taf])
+        ush = u_she(b["U"][None, :], b["pH"][:, None])
+        write_csv("fig4b_electro.csv", ["U", "pH", "U_SHE", "j", "log10|j|", "theta_H*", "Tafel slope |dU/dlog|j||"],
+                  ["V vs RHE", "", "V vs SHE", "A m^-2", "log10(A m^-2)", "", "mV dec^-1"], b["U"], b["pH"],
+                  [ush, b["j"], lj, b["thH"], taf])
+        with open(os.path.join(HERE, "fig4b_drc.csv"), "w", newline="", encoding="utf-8") as fh:
+            w = csv.writer(fh, lineterminator="\n")
+            w.writerow(["U", "pH", "X_Volmer", "X_Heyrovsky", "X_Tafel", "rate-controlling step"])
+            w.writerow(["V vs RHE", "", "", "", "", ""])
+            for j in range(0, len(b["pH"]), DRC_STRIDE):
+                for i in range(0, len(b["U"]), DRC_STRIDE):
+                    x = [b["xV"][j, i], b["xH"][j, i], b["xT"][j, i]]
+                    w.writerow(["%.6e" % b["U"][i], "%.6e" % b["pH"][j]] + ["%.6e" % v for v in x]
+                               + [STEPS[int(np.nanargmax(x))] if np.all(np.isfinite(x)) else ""])
     if "c" in rows:
         c = rows["c"]
         with np.errstate(all="ignore"):
@@ -185,46 +203,60 @@ def save(rows):
                   c["flux"], c["krec"], [c["qfl"], c["rate"], lr, c["iqe"], c["order"]])
 
 
-def numbers(a, b, c):
+def numbers_a(a):
     R = a["rate"]
     fin = np.isfinite(R)
     jmax = np.unravel_index(np.nanargmax(R), R.shape)
+    return dict(converged=int(fin.sum()), conditions=int(R.size), positive_rate_percent=100.0 * (R[fin] > 0).sum() / fin.sum(),
+                max_rate=float(np.nanmax(R)), T_at_max=float(a["T"][jmax[1]]), P_at_max=float(a["P"][jmax[0]]),
+                free_sites_min=float(np.nanmin(a["thV"])), free_sites_max=float(np.nanmax(a["thV"])))
+
+
+def numbers_b(b):
     T = np.abs(b["tafel"])
     ok = np.isfinite(T) & (T < TAFEL_MAX)
     q1, med, q3 = np.percentile(T[ok], [25, 50, 75])
+    X = np.stack([b["xV"], b["xH"], b["xT"]], axis=-1)
+    has = np.all(np.isfinite(X), axis=-1)
+    ctrl = np.argmax(np.where(np.isfinite(X), X, -np.inf), axis=-1)
+    return dict(converged=int(np.isfinite(b["j"]).sum()), conditions=int(b["j"].size),
+                abs_j_min=float(np.nanmin(np.abs(b["j"]))), abs_j_max=float(np.nanmax(np.abs(b["j"]))),
+                tafel_defined_below_400=int(ok.sum()), tafel_at_or_above_400=int((np.isfinite(T) & (T >= TAFEL_MAX)).sum()),
+                tafel_median=float(med), tafel_q1=float(q1), tafel_q3=float(q3),
+                band_25_45_percent=100.0 * ((T[ok] >= 25) & (T[ok] <= 45)).sum() / ok.sum(),
+                band_100_140_percent=100.0 * ((T[ok] >= 100) & (T[ok] <= 140)).sum() / ok.sum(),
+                thetaH_min=float(np.nanmin(b["thH"])), thetaH_max=float(np.nanmax(b["thH"])),
+                drc_conditions=int(has.sum()),
+                rate_controlling_counts={s: int((has & (ctrl == k)).sum()) for k, s in enumerate(STEPS)},
+                drc_sum_max_deviation=float(np.nanmax(np.abs(X.sum(axis=-1) - 1.0))))
+
+
+def numbers_c(c):
     S = c["order"]
-    return dict(
-        a=dict(converged=int(fin.sum()), conditions=int(R.size), positive_rate_percent=100.0 * (R[fin] > 0).sum() / fin.sum(),
-               max_rate=float(np.nanmax(R)), T_at_max=float(a["T"][jmax[1]]), P_at_max=float(a["P"][jmax[0]]),
-               free_sites_min=float(np.nanmin(a["thV"])), free_sites_max=float(np.nanmax(a["thV"]))),
-        b=dict(converged=int(np.isfinite(b["j"]).sum()), conditions=int(b["j"].size),
-               abs_j_min=float(np.nanmin(np.abs(b["j"]))), abs_j_max=float(np.nanmax(np.abs(b["j"]))),
-               tafel_defined_below_400=int(ok.sum()), tafel_at_or_above_400=int((np.isfinite(T) & (T >= TAFEL_MAX)).sum()),
-               tafel_median=float(med), tafel_q1=float(q1), tafel_q3=float(q3),
-               band_25_45_percent=100.0 * ((T[ok] >= 25) & (T[ok] <= 45)).sum() / ok.sum(),
-               band_100_140_percent=100.0 * ((T[ok] >= 100) & (T[ok] <= 140)).sum() / ok.sum(),
-               thetaH_min=float(np.nanmin(b["thH"])), thetaH_max=float(np.nanmax(b["thH"]))),
-        c=dict(converged=int(np.isfinite(c["rate"]).sum()), conditions=int(c["rate"].size),
-               order_min=float(np.nanmin(S)), order_max=float(np.nanmax(S)),
-               order_mean_first3_flux=float(np.nanmean(S[:, :3])), order_mean_last3_flux=float(np.nanmean(S[:, -3:])),
-               order_0p45_0p55_percent=100.0 * ((S >= 0.45) & (S <= 0.55)).sum() / np.isfinite(S).sum(),
-               qfl_min=float(np.nanmin(c["qfl"])), qfl_max=float(np.nanmax(c["qfl"])),
-               iqe_min=float(np.nanmin(c["iqe"])), iqe_max=float(np.nanmax(c["iqe"]))),
-        env=env())
+    return dict(converged=int(np.isfinite(c["rate"]).sum()), conditions=int(c["rate"].size),
+                order_min=float(np.nanmin(S)), order_max=float(np.nanmax(S)),
+                order_mean_first3_flux=float(np.nanmean(S[:, :3])), order_mean_last3_flux=float(np.nanmean(S[:, -3:])),
+                order_0p45_0p55_percent=100.0 * ((S >= 0.45) & (S <= 0.55)).sum() / np.isfinite(S).sum(),
+                qfl_min=float(np.nanmin(c["qfl"])), qfl_max=float(np.nanmax(c["qfl"])),
+                iqe_min=float(np.nanmin(c["iqe"])), iqe_max=float(np.nanmax(c["iqe"])))
 
 
 if __name__ == "__main__":
     which = sys.argv[1] if len(sys.argv) > 1 else "abc"
+    fn_json = os.path.join(HERE, "numbers.json")
+    out = {}
+    if os.path.exists(fn_json):
+        with open(fn_json, encoding="utf-8") as fh:
+            out = json.load(fh)
     rows = {}
-    for key, fn in (("a", row_a), ("b", row_b), ("c", row_c)):
+    for key, fn, stats in (("a", row_a, numbers_a), ("b", row_b, numbers_b), ("c", row_c, numbers_c)):
         if key in which:
             t0 = time.time()
             rows[key] = fn()
             print("  (%s) %.0f s" % (key, time.time() - t0), flush=True)
+            out[key] = stats(rows[key])
+            print("  %s: %s" % (key, out[key]), flush=True)
     save(rows)
-    if len(rows) == 3:
-        out = numbers(rows["a"], rows["b"], rows["c"])
-        with open(os.path.join(HERE, "numbers.json"), "w", encoding="utf-8") as fh:
-            json.dump(out, fh, indent=1, ensure_ascii=False)
-        for k in "abc":
-            print("  %s: %s" % (k, out[k]))
+    out["env"] = env()
+    with open(fn_json, "w", encoding="utf-8") as fh:
+        json.dump(out, fh, indent=1, ensure_ascii=False)

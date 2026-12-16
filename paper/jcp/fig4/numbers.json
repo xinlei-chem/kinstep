@@ -12,17 +12,24 @@
  "b": {
   "converged": 1728,
   "conditions": 1728,
-  "abs_j_min": 3.627455961095921e-23,
-  "abs_j_max": 4555262.030440941,
-  "tafel_defined_below_400": 1726,
-  "tafel_at_or_above_400": 2,
-  "tafel_median": 36.373963826320306,
-  "tafel_q1": 31.115266175535726,
-  "tafel_q3": 118.32177431443347,
-  "band_25_45_percent": 59.269988412514486,
-  "band_100_140_percent": 27.57821552723059,
-  "thetaH_min": 1.0676277739857803e-12,
-  "thetaH_max": 0.9970945521057692
+  "abs_j_min": 23.57631654623566,
+  "abs_j_max": 4555261.8063862985,
+  "tafel_defined_below_400": 1728,
+  "tafel_at_or_above_400": 0,
+  "tafel_median": 118.32222970840834,
+  "tafel_q1": 118.2176072277133,
+  "tafel_q3": 118.36287473065427,
+  "band_25_45_percent": 0.0,
+  "band_100_140_percent": 92.5925925925926,
+  "thetaH_min": 0.9879378546440223,
+  "thetaH_max": 0.9970945523203819,
+  "drc_conditions": 108,
+  "rate_controlling_counts": {
+   "Volmer": 0,
+   "Heyrovsky": 108,
+   "Tafel": 0
+  },
+  "drc_sum_max_deviation": 1.3835427383757093e-06
  },
  "c": {
   "converged": 768,
@@ -39,7 +46,7 @@
  },
  "env": {
   "kinstep": "0.2.0",
-  "git_head": "5c64155",
+  "git_head": "4d85051",
   "kinstep_dirty": false,
   "cpu": "AMD Ryzen 7 2700X Eight-Core Processor",
   "python": "3.12.3",

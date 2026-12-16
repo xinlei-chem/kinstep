@@ -3,7 +3,7 @@ r"""FIG. 3：(a) 析氢的 Tafel 斜率；(b) 光催化速率对光通量的局�
 (c) 合成氨各步的速率控制度沿描述符的变化。
 
 产出（写在本目录）：
-  fig3a_her_tafel.dat        U_SHE_V  j_A_per_m2  tafel_mV_per_dec          （41 点）
+  fig3a_her_tafel.dat        U_RHE_V  j_A_per_m2  tafel_mV_per_dec  theta_H （pH 0，41 点）
   fig3b_photo_intensity.dat  photon_flux  rate  IQE  local_order             （20 点）
   fig3c_drc.dat              E_N  X_B1 … X_B5  sum                           （通过求和规则筛选的点）
 
@@ -16,7 +16,8 @@ import time
 import warnings
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from _common import A_PRE_CATKINAS, NH3_P, NH3_TEXT, t_eq        # noqa: E402
+from _common import (A_PRE_CATKINAS, HER_DG, HER_GA, HER_GAMMA, HER_P_H2, HER_T, HER_TEXT,   # noqa: E402
+                     NH3_P, NH3_TEXT, t_eq, u_she)
 
 import numpy as np                                                # noqa: E402
 
@@ -32,29 +33,28 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 
 
 def panel_a():
-    """两步析氢（Volmer + Heyrovsky + Tafel），电位扫描 −0.30…0 V vs SHE。"""
-    m = M.from_text("""
-H+ + e- + * <-> H*            {beta_ct: 0.5}
-H* + H+ + e- -> H2 + *        {beta_ct: 0.5}
-2H* -> H2 + 2*
-""")
-    en = energetics_from_arrays(m, np.array([0.45, 0.60, 0.75]), np.array([-0.10, -0.30, -0.20]))
-    el = DriverStack([make_driver("electro", U_ref="SHE", gamma_site=2.2e-5)])
+    """析氢（Volmer、Heyrovsky、Tafel 三步可逆，能量见 _common.py），pH 0，电位扫描 −0.30…0 V vs RHE。
+    pH 0 时 RHE 与 SHE 重合；0 V 是平衡电位，电流为零，那一点的斜率没有意义。"""
+    m = M.from_text(HER_TEXT)
+    en = energetics_from_arrays(m, np.array(HER_GA), np.array(HER_DG))
+    el = DriverStack([make_driver("electro", U_ref="SHE", gamma_site=HER_GAMMA)])
     US = np.linspace(-0.30, 0.0, 41)
-    jj, g = [], None
+    jj, th, g = [], [], None
     for U in US:                                       # 沿电位续算
-        r = steady_state(m, en, state=dict(T_K=298.15, U_elec=U), driver=el,
-                         p_gas={"H2": 1.0}, c_liq={"H+": 1.0}, theta_guess=g,
+        r = steady_state(m, en, state=dict(T_K=HER_T, U_elec=float(u_she(U, 0.0))), driver=el,
+                         p_gas={"H2": HER_P_H2}, c_liq={"H+": 1.0}, theta_guess=g,
                          ladder=("newton",) if g else ("ode", "newton"),
                          tol=1e-12, precision="auto", strict_energy=False)
         jj.append(r.obs["j_curr"])
+        th.append(r.theta["H*"])
         g = dict(r.theta)
     jj = np.array(jj)
     ts = tafel_slope(US, jj) * 1000
-    np.savetxt(os.path.join(HERE, "fig3a_her_tafel.dat"), np.column_stack([US, jj, ts]),
-               header="U_SHE_V  j_A_per_m2  tafel_mV_per_dec")
-    print("  (a) Tafel slope at the cathodic end: median %.1f mV/dec over the first 10 points"
-          % np.median(np.abs(ts[:10])))
+    np.savetxt(os.path.join(HERE, "fig3a_her_tafel.dat"), np.column_stack([US, jj, ts, th]),
+               header="U_RHE_V  j_A_per_m2  tafel_mV_per_dec  theta_H  (pH 0)")
+    print("  (a) Tafel slope at the cathodic end: median %.1f mV/dec over the first 10 points; "
+          "at %.3f V vs RHE %.1f mV/dec; j at 0 V vs RHE %.1e A m^-2"
+          % (np.median(np.abs(ts[:10])), US[-3], abs(ts[-3]), jj[-1]))
 
 
 def panel_b():
