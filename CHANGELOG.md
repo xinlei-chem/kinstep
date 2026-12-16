@@ -62,6 +62,20 @@ All notable changes to KinSTEP are recorded here. The format follows
   `photo_steady` reports both residuals, `R_back`, the external current `j_back = e·Γ·R_back`, its
   mismatch with the electro driver's `j_curr` when one is stacked, and whether the splitting hit
   `qfl_max_eV`. Covered by T12 (8).
+- **Coverage-dependent energies are now solved self-consistently.** `Driver.needs_theta` was
+  declared in the driver API, but `steady_state` evaluated the energies once with `theta=None`.
+  When a stacked driver needs the coverages, `steady_state` now freezes them, solves the ordinary
+  steady state, and iterates `ln θ_out(θ_in) = ln θ_in` to closure with `scipy.optimize.root`;
+  if the direct start fails it retries from a scan of starting coverages. The whole solver ladder
+  (ODE, Newton, flux projection, arbitrary precision) is reused unchanged in the inner solve, and
+  `photo_steady` composes with it.
+- **`double_layer` driver: coverage-dependent interfacial potential drop.** `Δφ = Σ c_i θ_i`
+  (state parameter `dl_coeff_V`) shifts only the steps tagged with `nu_dl` (charges crossing the
+  interface) by `nu_dl·Δφ`, with `beta_dl` of it entering the barrier; purely chemical steps keep
+  plain mass-action kinetics. For a single equilibrated charge-transfer step this is the Frumkin
+  isotherm with `g = e·c`. Covered by T21: Frumkin closed form to 8.7e-13 at `c = 12.5 V`,
+  reduction to Langmuir at `c = 0`, chemical steps unaffected, and both carrier balances of a
+  photoanode closed together with the coverage self-consistency.
 
 ### Changed
 

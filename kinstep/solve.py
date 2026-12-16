@@ -853,6 +853,95 @@ def steady_state_multi(mech: Mechanism, en: Energetics, state: Dict,
                "★ 不能用 r(⟨T⟩) 代替 ⟨r(T)⟩ —— 速率对温度指数敏感，两者可差几个数量级"])
 
 
+class _FrozenTheta:
+    """把 `needs_theta` 的 driver 栈在给定覆盖度下"冻住"：内核看到的是一个能量与 θ 无关的栈。
+
+    这样覆盖度自洽放在外层，内层复用已验证的求解阶梯（ODE / 牛顿 / 通量投影 / 高精度），
+    与 `photo_steady` 的做法一致：内核算速率，driver 只改能量。"""
+    needs_theta = False
+    splits_state = False
+
+    def __init__(self, stack, theta):
+        self.stack, self.theta = stack, dict(theta)
+        self.drivers = stack.drivers
+
+    def modify_energies(self, mech, Ga_fwd, dG_rxn, state, theta=None):
+        return self.stack.modify_energies(mech, Ga_fwd, dG_rxn, state, self.theta)
+
+    def observables(self, mech, solution, state):
+        return self.stack.observables(mech, dict(solution, theta=self.theta), state)
+
+    def __getattr__(self, k):
+        return getattr(self.stack, k)
+
+
+def _steady_theta_consistent(mech, en, state, driver, theta_guess, kw):
+    r"""能量依赖覆盖度时的稳态：外层解 ln θ_out(θ_in) = ln θ_in。
+
+    每次求值都在冻住的 θ_in 下解一次普通稳态。外层用 `scipy.optimize.root`（hybr，
+    有限差分雅可比），不用简单不动点：强排斥（Frumkin g·θ ≫ k_BT）时 θ_out 对 θ_in 的
+    斜率远小于 −1，不动点迭代会振荡发散。
+
+    起点：先在 θ_in = 0（无相互作用）下解一次，从它出发。解不到时改从扫描里挑起点 ——
+    强排斥（c = 12.5 V、U 比 ΔG⁰ 高 0.9 V）时，θ_in = 0 给出 1−θ ~ 1e-15 的近饱和解，
+    内层在那里本身就不收敛，从它出发外层只会落到假解上。"""
+    from scipy.optimize import root
+    surf = list(mech.surface_species)
+    lad = kw.pop("ladder")
+    memo = {"guess": dict(theta_guess) if theta_guess else None, "n": 0}
+
+    def inner(th_in):
+        memo["n"] += 1
+        g = memo["guess"]
+        r = steady_state(mech, en, state=state, driver=_FrozenTheta(driver, th_in), theta_guess=g,
+                         ladder=("newton",) if g else lad, **kw)
+        if not r.converged and g:
+            r = steady_state(mech, en, state=state, driver=_FrozenTheta(driver, th_in),
+                             theta_guess=None, ladder=lad, **kw)
+        if r.converged:
+            memo["guess"] = dict(r.theta)
+        return r
+
+    def lnth(r):
+        return np.log(np.maximum([r.theta[s] for s in surf], 1e-300))
+
+    def solve_from(u0):
+        """从 u0 出发解自洽；返回 (u, 自洽差, 内层结果)。"""
+        sol = root(lambda u: lnth(inner(dict(zip(surf, np.exp(u))))) - u, u0,
+                   method="hybr", options=dict(xtol=1e-13))
+        r = inner(dict(zip(surf, np.exp(sol.x))))
+        return sol.x, float(np.max(np.abs(lnth(r) - sol.x))), r
+
+    r0 = inner(dict(theta_guess) if theta_guess else {s: 0.0 for s in surf})
+    u, gap, res = solve_from(lnth(r0))
+    path = "直接"
+    if not (res.converged and gap < 1e-9):
+        # 从扫描里挑起点：θ_in 取一串公共值，内层收敛且 |ln θ_out − ln θ_in| 最小的几个依次试
+        path = "扫描起点"
+        cand = []
+        for s in np.logspace(-12, 0, 25):
+            memo["guess"] = None
+            uin = np.full(len(surf), np.log(s))
+            r = inner(dict(zip(surf, np.exp(uin))))
+            if r.converged:
+                cand.append((float(np.max(np.abs(lnth(r) - uin))), uin))
+        for _, uin in sorted(cand, key=lambda c: c[0])[:4]:
+            memo["guess"] = None
+            u, gap, res = solve_from(uin)
+            if res.converged and gap < 1e-9:
+                break
+    th_sc = dict(zip(surf, np.exp(u)))
+    ok = bool(res.converged and gap < 1e-9)
+    res.converged = ok
+    res.obs = dict(res.obs or {})
+    res.obs.update({k: float(v) for k, v in driver.observables(
+        mech, {"rate_net": res.rate_net, "theta": th_sc}, state).items()})
+    res.notes = list(res.notes) + [
+        "覆盖度自洽（needs_theta，%s）：外层 %d 次内层求解，max|ln θ_out − ln θ_in| = %.2e%s"
+        % (path, memo["n"], gap, "" if ok else "  ★未自洽")]
+    return res
+
+
 def steady_state(mech: Mechanism, en: Energetics, state: Dict = None,
                  driver: DriverStack = None, theta_guess: Dict[str, float] = None,
                  p_gas: Dict[str, float] = None, c_liq: Dict[str, float] = None,
@@ -904,6 +993,13 @@ def steady_state(mech: Mechanism, en: Energetics, state: Dict = None,
     state = dict(state or {})
     if "T_K" not in state or state["T_K"] is None:
         raise SolverError("state 里没有温度 T_K —— 本包不设温度默认值。")
+    if driver is not None and driver.needs_theta:
+        return _steady_theta_consistent(
+            mech, en, state, driver, theta_guess,
+            dict(p_gas=p_gas, c_liq=c_liq, ladder=ladder, t_ode=t_ode, ode_stages=ode_stages,
+                 ode_budget_s=ode_budget_s, tol=tol, max_iter=max_iter, precision=precision,
+                 dps=dps, flow=flow, omz_floor=omz_floor, strict_energy=strict_energy,
+                 verbose=verbose))
     T_K = float(state["T_K"])
     surf = mech.surface_species
     vac_names = [mech.vacancy_of(s) for s in mech.sites

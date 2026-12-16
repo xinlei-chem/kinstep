@@ -70,7 +70,7 @@ else
 fi
 echo
 echo "══ ② 数值回归（对真值逐数字）══"
-for t in t3b_prefix t4_test t5_koper_cv t6_steady t7_catkinas_401 t8_drc t9_scan t10_thermo t11_highprec t12_photo t13_sono t9b_flow t14_templates t15_nl t16_i18n t17_field t18_entropy t19_admittance t20_no_mpmath; do
+for t in t3b_prefix t4_test t5_koper_cv t6_steady t7_catkinas_401 t8_drc t9_scan t10_thermo t11_highprec t12_photo t13_sono t9b_flow t14_templates t15_nl t16_i18n t17_field t18_entropy t19_admittance t20_no_mpmath t21_double_layer; do
     log="$TMP/$t.log"
     # ★ 只看 exit code 不够：测试脚本会打印 ❌ 但照样 exit 0（静默失败）。
     #   实测教训：T5 的右端相对差从 2.4e-15 退化到 2.6e-06，exit code 全程是 0。
@@ -117,6 +117,8 @@ chk "T11 高精度 401 点 Rnet"  t11_highprec     '净速率 Rnet 最大 [0-9.e
 chk "T12 光催化电荷守恒"      t12_photo        '最大电荷失衡 = [0-9.e+-]+'        1e-10
 chk "T12 光阳极两条收支"      t12_photo        '^   两条收支最大失衡 [0-9.e+-]+'   1e-10
 chk "T12 光阴极两条收支"      t12_photo        '光阴极两条收支最大失衡 [0-9.e+-]+' 1e-10
+chk "T21 Frumkin 闭式解"     t21_double_layer 'Frumkin 闭式解最大相对差 [0-9.e+-]+' 1e-10
+chk "T21 光阳极+电势降收支"   t21_double_layer '两条收支最大失衡 [0-9.e+-]+'     1e-10
 chk "T13 超声份额反推"        t13_sono         '相对差 [0-9.e+-]+'                1e-9
 chk "T9b 流动出口分压中位"    t9b_flow         '出口分压 y.5:8.[ ]+最大 [0-9.e+-]+[ ]+中位 [0-9.e+-]+' 1e-12
 chk "T9b 覆盖度中位"          t9b_flow         '其它量：覆盖度中位 [0-9.e+-]+'    1e-12
