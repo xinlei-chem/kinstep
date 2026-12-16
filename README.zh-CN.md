@@ -14,8 +14,8 @@
 git clone https://github.com/xinlei-chem/kinstep.git
 cd kinstep
 
-pip install -e .            # 核心只要 numpy + scipy
-pip install -e ".[all]"     # 外加 mpmath（高精度）与 matplotlib（作图）
+pip install -e .            # numpy、scipy 与 mpmath（高精度）
+pip install -e ".[all]"     # 外加 matplotlib（作图）
 
 kinstep templates           # 看有哪些现成体系
 kinstep new --template her  # 生成骨架，机理已填好
@@ -189,8 +189,7 @@ LLM 后端**默认关**，装它要显式 `confirm=True`，且产出要过三道
   怎么设 `KINSTEP_CATKINAS_DIR`。
 - CatMAP 上游克隆是 GPLv3、法律上可带，但本套回归的真值**一个字节都不来自它**，
   所以也不带（避免被误读成衍生作品）。
-- 回归共 **82 项，全部能在干净下载后跑**。实测：装了可选件 **82 过 / 0 失败**（有无原件都一样）；
-  只有 numpy+scipy 时 **77 过 / 5 跳过** —— 5 项跳过里 4 项需要 mpmath（要比的数在双精度地板以下），
-  1 项是出图需要 matplotlib。
+- 回归共 **86 项，全部能在干净下载后跑**。实测：装了作图可选件 **86 过 / 0 失败**；
+  新环境只装必需依赖（numpy、scipy、mpmath）时 **85 过 / 1 跳过**，跳过的是需要 matplotlib 的那项出图。
 - **界面双语**：`KINSTEP_LANG=en` 切英文输出（默认中文）；T16 回归逐命令扫描，
   英文模式下输出里**不得出现一个汉字**。

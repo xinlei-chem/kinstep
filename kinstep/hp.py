@@ -44,12 +44,11 @@ double 下它是 ~1e-16，于是 1−z ≈ 1e-30 时有效数字一位不剩。
     解析雅可比：∂r_net[s]/∂x_j = R_f[s]·[a_r[s,j]·(1−z_s) − z_s·(a_p−a_r)[s,j]]
   —— 这样 double 与高精度两条路**算的是同一个方程组**，可以逐数字互校（本模块有测试）。
 
-★ mpmath 是**可选依赖**
-本包核心只要 numpy + scipy。没装 mpmath 时 `available()` 返回 False；
-一旦需要高精度（`precision="high"`，或 `"auto"` 判定 double 不够），
-`steady_state` 抛 `HighPrecisionUnavailable`，**不退回 double**：
-double 在这些点上给的净速率本来就不可信，交出去等于静默给坏数。
-只要 double 的用户显式写 `precision="double"`，那条路不碰 mpmath。
+★ mpmath 是**必需依赖**（pyproject 的 dependencies），但按需才导入
+环境装坏、导不进 mpmath 时 `available()` 返回 False；一旦需要高精度
+（`precision="high"`，或 `"auto"` 判定 double 不够），`steady_state` 抛
+`HighPrecisionUnavailable`，**不退回 double**：double 在这些点上给的净速率本来就不可信，
+交出去等于静默给坏数。`precision="double"` 那条路不碰 mpmath。
 """
 from __future__ import annotations
 
@@ -66,12 +65,12 @@ _MP = None
 
 
 class HighPrecisionUnavailable(ImportError):
-    """需要高精度但没装 mpmath。属于环境问题，不是某个工况点的数值失败，
+    """需要高精度但导不进 mpmath（必需依赖缺失）。属于环境问题，不是某个工况点的数值失败，
     所以扫描不把它当成"该点没收敛"吞掉，而是整个停下。"""
 
 
 def available() -> bool:
-    """mpmath 在不在。不在时只要 double 的路照常能跑。"""
+    """mpmath 导得进来吗。"""
     global _MP
     if _MP is None:
         try:
@@ -87,13 +86,14 @@ def require(why: str = "") -> None:
     if available():
         return
     raise HighPrecisionUnavailable(_t(
-        "需要高精度求解（%s），但没装 mpmath。\n"
-        "  装：pip install mpmath   或   pip install 'kinstep[highprec]'（纯 Python，无编译依赖）\n"
+        "需要高精度求解（%s），但没装 mpmath（KinSTEP 的必需依赖）。\n"
+        "  装：pip install mpmath   （纯 Python，无编译依赖；正常 pip install kinstep 会自动装上）\n"
         "  确实只要双精度结果的话，显式写 precision='double'，"
         "并读 SteadyResult.precision_table() 了解哪些步的净速率不可信。",
-        "arbitrary precision is required (%s) but mpmath is not installed.\n"
-        "  Install it: pip install mpmath   or   pip install 'kinstep[highprec]' "
-        "(pure Python, nothing to compile)\n"
+        "arbitrary precision is required (%s) but mpmath, a required dependency of KinSTEP, "
+        "is not installed.\n"
+        "  Install it: pip install mpmath   (pure Python, nothing to compile; "
+        "a normal pip install of kinstep pulls it in)\n"
         "  If a double-precision result is really what you want, pass precision='double' "
         "explicitly and read SteadyResult.precision_table() to see which net rates are "
         "unreliable.") % (why or "precision='high'"))

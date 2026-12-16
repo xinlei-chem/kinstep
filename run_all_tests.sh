@@ -19,15 +19,25 @@ no(){ printf "  ✗ %-42s %s\n" "$1" "${2:-}"; fail=$((fail+1)); }
 sk(){ printf "  ⊘ %-42s %s\n" "$1" "${2:-}"; skipped=$((skipped+1)); }
 
 echo "══ ① 环境 ══"
-"$PY" - <<'PYEOF'
-import sys, numpy, scipy
-print("  python %s | numpy %s | scipy %s" % ('.'.join(map(str,sys.version_info[:3])), numpy.__version__, scipy.__version__))
-for name, mod in (("mpmath（高精度，可选）","mpmath"), ("matplotlib（作图，可选）","matplotlib")):
+# 必需依赖（numpy / scipy / mpmath）缺一个，这里就报红；可选件 matplotlib 缺了只是不出图。
+if "$PY" - <<'PYEOF'
+import sys
+missing = []
+for mod in ("numpy", "scipy", "mpmath"):
     try:
-        m=__import__(mod); print("  %-24s %s" % (name, m.__version__))
+        m = __import__(mod); print("  %-8s %s" % (mod, m.__version__))
     except ImportError:
-        print("  %-24s 未装（会降级，不报错）" % name)
+        missing.append(mod)
+print("  python %s" % '.'.join(map(str, sys.version_info[:3])))
+try:
+    import matplotlib; print("  matplotlib（作图，可选） %s" % matplotlib.__version__)
+except ImportError:
+    print("  matplotlib（作图，可选） 未装（不出图，数据照常导出）")
+if missing:
+    print("  缺必需依赖：%s  ⇒ pip install %s" % (", ".join(missing), " ".join(missing)))
+    sys.exit(1)
 PYEOF
+then ok "必需依赖齐全"; else no "必需依赖不全（见上）"; fi
 
 echo
 echo "══ ①b 全包语法扫描：中文串里的引号/反斜杠不能把代码写坏 ══"
@@ -83,7 +93,7 @@ done
 
 echo
 echo "══ ③ 关键数字有没有退化（只看 exit code 不够）══"
-chk(){ # 名称 日志 正则 阈值 [hp]
+chk(){ # 名称 日志 正则 阈值
     # 所属回归因缺第三方参考数据而跳过时，这里没有数字可抓——那是跳过，不是退化。
     # 不加这条就会把"跳过"误报成"没抓到数字"的失败。
     if grep -q "⊘ 跳过本套回归" "$TMP/$2.log" 2>/dev/null; then
@@ -91,11 +101,6 @@ chk(){ # 名称 日志 正则 阈值 [hp]
         # 写死成"缺第三方参考数据"会误导读报告的人。
         w="$(grep -m1 -oE "⊘ 跳过本套回归：.*" "$TMP/$2.log" | sed "s/⊘ 跳过本套回归：//")"
         sk "$1" "所属回归已跳过（${w:-原因见日志}）"; return; fi
-    # ★ 第 5 个参数 hp：这条判据的阈值**以高精度升级为前提**。强吸附支上 1−z 低于
-    #   double 地板，没有 mpmath 就只能停在 1e-2 量级 —— 那是可选件没装，不是退化。
-    #   （参考值随包分发之前，这两条总是先因缺 .mat 而跳过，这个分支走不到。）
-    if [ "${5:-}" = hp ] && ! "$PY" -c "import mpmath" >/dev/null 2>&1; then
-        sk "$1" "判据以高精度为前提，mpmath 未装（可选件）"; return; fi
     v=$(grep -oE "$3" "$TMP/$2.log" 2>/dev/null | tail -1 | grep -oE '[0-9]\.[0-9]+e[-+][0-9]+' | tail -1)
     if [ -z "$v" ]; then no "$1" "没抓到数字"; return; fi
     if "$PY" -c "import sys;sys.exit(0 if float('$v')<=$4 else 1)"; then ok "$1" "$v ≤ $4"
@@ -105,10 +110,10 @@ chk "T5 Koper 右端逐点"      t5_koper_cv      '右端最大相对差 = [0-9.
 chk "T6 稳态 vs 闭式解"       t6_steady        '相对差 [0-9.e+-]+'               1e-14
 chk "T7 覆盖度 vs CATKINAS"   t7_catkinas_401  '覆盖度 / 可逆度 最大相对差 = [0-9.e+-]+' 1e-9
 chk "T8 DRC 求和规则偏差"     t8_drc           '求和规则偏差 [0-9.e+-]+'          1e-9
-chk "T9 全链路 Rnet"          t9_scan          '净速率 Rnet  最大 [0-9.e+-]+'     1e-8   hp
+chk "T9 全链路 Rnet"          t9_scan          '净速率 Rnet  最大 [0-9.e+-]+'     1e-8
 chk "T10 熵校正 5 个常数"      t10_thermo       'ΔG⁰ 最大差 [0-9.e+-]+'            1e-8
-chk "T10 全链路 Rnet"         t10_thermo       '净速率最大相对差 [0-9.e+-]+'      1e-7   hp
-chk "T11 高精度 401 点 Rnet"  t11_highprec     '净速率 Rnet 最大 [0-9.e+-]+'      1e-8   hp
+chk "T10 全链路 Rnet"         t10_thermo       '净速率最大相对差 [0-9.e+-]+'      1e-7
+chk "T11 高精度 401 点 Rnet"  t11_highprec     '净速率 Rnet 最大 [0-9.e+-]+'      1e-8
 chk "T12 光催化电荷守恒"      t12_photo        '最大电荷失衡 = [0-9.e+-]+'        1e-10
 chk "T13 超声份额反推"        t13_sono         '相对差 [0-9.e+-]+'                1e-9
 chk "T9b 流动出口分压中位"    t9b_flow         '出口分压 y.5:8.[ ]+最大 [0-9.e+-]+[ ]+中位 [0-9.e+-]+' 1e-12
@@ -131,32 +136,15 @@ cd "$TMP"
 "$KS" check a.kinstep.toml >/dev/null 2>&1 && ok "kinstep check（单点）" || no "kinstep check（单点）"
 "$KS" check b.kinstep.toml >/dev/null 2>&1 && ok "kinstep check（扫描）" || no "kinstep check（扫描）"
 "$KS" explain a.kinstep.toml >/dev/null 2>&1 && ok "kinstep explain" || no "kinstep explain"
-# 没装 mpmath 时，需要高精度的算例会抛 HighPrecisionUnavailable（不再悄悄退回 double）。
-# 那是可选件缺失 ⇒ 记跳过；只认这个异常名，别的失败照样报红。
-needs_mp(){ ! "$PY" -c "import mpmath" >/dev/null 2>&1 && grep -q "HighPrecisionUnavailable" "$1"; }
-if timeout 180 "$KS" run a.kinstep.toml --drc >"$TMP/run1.log" 2>&1; then
-    ok "kinstep run --drc"
-    grep -q "求和规则 ΣX_B = 1.0000" "$TMP/run1.log" && ok "  run 的 DRC 求和规则 = 1" || no "  run 的 DRC 求和规则"
-elif needs_mp "$TMP/run1.log"; then
-    sk "kinstep run --drc" "需要高精度，mpmath 未装（可选件）"
-else
-    no "kinstep run --drc"
-fi
-if timeout 180 "$KS" run b.kinstep.toml >"$TMP/run2.log" 2>&1; then
-    ok "kinstep run（401 点扫描）"
-    grep -q "收敛 401/401" "$TMP/run2.log" && ok "  扫描 401/401 全收敛" || no "  扫描收敛率"
-    [ -s b.kinstep_out/scan.dat ] && ok "  导出原始数据 scan.dat" || no "  scan.dat"
-elif needs_mp "$TMP/run2.log"; then
-    sk "kinstep run（401 点扫描）" "需要高精度，mpmath 未装（可选件）"
-else
-    no "kinstep run（扫描）"
-fi
+timeout 180 "$KS" run a.kinstep.toml --drc >"$TMP/run1.log" 2>&1 && ok "kinstep run --drc" || no "kinstep run --drc"
+grep -q "求和规则 ΣX_B = 1.0000" "$TMP/run1.log" && ok "  run 的 DRC 求和规则 = 1" || no "  run 的 DRC 求和规则"
+timeout 180 "$KS" run b.kinstep.toml >"$TMP/run2.log" 2>&1 && ok "kinstep run（401 点扫描）" || no "kinstep run（扫描）"
+grep -q "收敛 401/401" "$TMP/run2.log" && ok "  扫描 401/401 全收敛" || no "  扫描收敛率"
+[ -s b.kinstep_out/scan.dat ] && ok "  导出原始数据 scan.dat" || no "  scan.dat"
 # matplotlib 是**可选**件（pyproject 的 plot extra）；没装就不出图，这是设计如此，
 # 不是缺陷。所以这里按"有没有装"分流——缺可选件而报红是误报。
 # 实测：干净 sdist 装进新 venv、只有 numpy+scipy 时，原来这一项会红。
-if needs_mp "$TMP/run2.log"; then
-    :                                   # 扫描本身已记跳过，没有图可查
-elif "$PY" -c "import matplotlib" >/dev/null 2>&1; then
+if "$PY" -c "import matplotlib" >/dev/null 2>&1; then
     [ -s b.kinstep_out/volcano.png ] && ok "  出图 volcano.png" || no "  volcano.png"
 else
     sk "  出图 volcano.png" "未装可选件 matplotlib"
@@ -174,8 +162,6 @@ for c in "$ROOT"/examples/ex*.py; do
         else
             ok "$nm" "$(grep -oE '[0-9]\.[0-9]+e[-+][0-9]+' "$TMP/$nm.log" | tail -1)"
         fi
-    elif needs_mp "$TMP/$nm.log"; then
-        sk "$nm" "需要高精度，mpmath 未装（可选件）"
     else
         no "$nm" "exit=$rc 见 $TMP/$nm.log"; cp "$TMP/$nm.log" "$ROOT/notes/FAILED_$nm.log"
     fi

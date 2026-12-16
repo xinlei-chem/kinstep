@@ -55,6 +55,11 @@ All notable changes to KinSTEP are recorded here. The format follows
 
 - `rate_constants()` now runs through the same compiled path as the solver (`compile_rates` +
   `apply_state`) instead of a separate copy of the same arithmetic.
+- **`mpmath` is now a required dependency.** The default `precision="auto"` escalates to arbitrary
+  precision whenever `1 − z` falls below the double-precision floor, which the bundled ammonia
+  volcano and flow-reactor examples need, so a plain `pip install kinstep` must bring it in. The
+  `highprec` extra is removed; `all` now only adds `matplotlib`. The regression suite checks the
+  required dependencies first and no longer relaxes its thresholds when `mpmath` is absent.
 
 ## [0.1.0] - 2026-10-24
 

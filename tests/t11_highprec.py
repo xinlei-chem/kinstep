@@ -40,15 +40,7 @@ Y, Z, RNET = (np.asarray(d[k]) for k in ("y", "Z", "Rnet"))
 E1 = np.arange(-2.0, 2.0001, 0.01)
 SP = ["H*", "N*", "NH*", "NH2*"]
 
-print("mpmath 可用 =", available())
-# ★ 这道闸是"参考值随包分发"之后才需要的：在那以前本套总是先因为缺 .mat 而按 77 跳过，
-#   缺 mpmath 的情况根本走不到。现在数据有了，干净安装（只有 numpy+scipy）会真的跑进来，
-#   没有 mpmath 就会在第一次调用 steady_state_hp 时炸掉 —— 那是**失败**，不是"可选件没装"。
-if not available():
-    sys.stderr.write(
-        "⊘ 跳过本套回归：高精度后端 mpmath 未安装（可选件）\n"
-        "  装上再跑：pip install mpmath   或  pip install '.[all]'\n")
-    sys.exit(refdata.SKIP)
+print("mpmath 可用 =", available())     # 必需依赖：导不进来就是安装坏了，下面会直接报错
 
 def dbl(i):
     return steady_state(mech, energetics_from_arrays(mech, Ean[i], G0n[i], A_pre=A_PRE),

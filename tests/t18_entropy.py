@@ -124,28 +124,21 @@ chk("Ea_app(有熵) − Ea_app(无熵)  [eV]", dS_.Ea_app[1] - d0_.Ea_app[1], 0.
 chk("带熵 Σ X_B", float(dS_.sum_B[1]), 1.0, 1e-6)
 
 print("\n══ ⑤ 高精度后端收到 G = H − TS ══")
-try:
-    import mpmath  # noqa: F401
-    have_mp = True
-except ImportError:
-    have_mp = False
-    print("   ⊘ 没装 mpmath，跳过 ⑤⑥")
-if have_mp:
-    enS = en_hs(SA, DS)
-    rd, rh = solve(enS, 500.0), solve(enS, 500.0, precision="high")
-    chk("high/double 净速率", rh.rate_net[1] / rd.rate_net[1], 1.0, 1e-8)
+enS = en_hs(SA, DS)
+rd, rh = solve(enS, 500.0), solve(enS, 500.0, precision="high")
+chk("high/double 净速率", rh.rate_net[1] / rd.rate_net[1], 1.0, 1e-8)
 
-    print("\n══ ⑥ 电化学 + 高精度：电位修正必须进到高精度后端 ══")
-    her = M.from_text("H+ + e- + * <-> H*  {beta_ct: 0.5}\n"
-                      "H* + H+ + e- -> H2 + *  {beta_ct: 0.5}\n")
-    enH = energetics_from_arrays(her, np.array([0.45, 0.60]), np.array([-0.10, -0.30]))
-    el = DriverStack([make_driver("electro", U_ref="SHE", gamma_site=2.2e-5)])
-    for U in (-0.20, 0.0):
-        kw = dict(state=dict(T_K=298.15, U_elec=U), driver=el, p_gas={"H2": 1.0},
-                  c_liq={"H+": 1.0}, tol=1e-12, strict_energy=False)
-        jd = steady_state(her, enH, **kw).obs["j_curr"]
-        jh = steady_state(her, enH, precision="high", **kw).obs["j_curr"]
-        chk("U=%+.2f V  j(high)/j(double)" % U, jh / jd, 1.0, 1e-8)
+print("\n══ ⑥ 电化学 + 高精度：电位修正必须进到高精度后端 ══")
+her = M.from_text("H+ + e- + * <-> H*  {beta_ct: 0.5}\n"
+                  "H* + H+ + e- -> H2 + *  {beta_ct: 0.5}\n")
+enH = energetics_from_arrays(her, np.array([0.45, 0.60]), np.array([-0.10, -0.30]))
+el = DriverStack([make_driver("electro", U_ref="SHE", gamma_site=2.2e-5)])
+for U in (-0.20, 0.0):
+    kw = dict(state=dict(T_K=298.15, U_elec=U), driver=el, p_gas={"H2": 1.0},
+              c_liq={"H+": 1.0}, tol=1e-12, strict_energy=False)
+    jd = steady_state(her, enH, **kw).obs["j_curr"]
+    jh = steady_state(her, enH, precision="high", **kw).obs["j_curr"]
+    chk("U=%+.2f V  j(high)/j(double)" % U, jh / jd, 1.0, 1e-8)
 
 print("\n══ ⑦ 输入互斥与配对 ══")
 expect_error("Ga_fwd 与 Ha_fwd 同给",

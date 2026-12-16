@@ -13,8 +13,8 @@ orders, apparent activation energies, Tafel slopes and volcano plots.
 git clone https://github.com/xinlei-chem/kinstep.git
 cd kinstep
 
-pip install -e .            # core needs only numpy + scipy
-pip install -e ".[all]"     # plus mpmath (arbitrary precision) and matplotlib (plotting)
+pip install -e .            # numpy, scipy and mpmath (arbitrary precision)
+pip install -e ".[all]"     # plus matplotlib (plotting)
 
 kinstep templates                # list the built-in mechanisms
 kinstep new --template her       # write a skeleton with the mechanism already filled in
@@ -211,11 +211,10 @@ The policy on third-party material is in [`RELEASE_NOTES.md`](RELEASE_NOTES.md):
 - The upstream CatMAP clone is GPLv3 and could legally be included, but **not one byte** of this
   suite's reference values comes from it, so it is left out to avoid any suggestion that KinSTEP is
   derived from it.
-- The suite contains 82 assertions, all of which run on a clean download. Measured: with the
-  optional extras installed, **82 passed / 0 failed**, with or without the reference distribution;
-  on a clean install with only numpy and scipy, **77 passed / 5 skipped**, the five skips being
-  four that need `mpmath` to resolve values below the double-precision floor and one figure export
-  that needs `matplotlib`.
+- The suite contains 86 assertions, all of which run on a clean download. Measured: with the
+  optional plotting extra installed, **86 passed / 0 failed**; on a fresh install with only the
+  required dependencies (numpy, scipy, mpmath), **85 passed / 1 skipped**, the skip being the one
+  figure export that needs `matplotlib`.
 - **The interface is bilingual.** `KINSTEP_LANG=en` switches all output to English (the default is
   Chinese), and one regression scans every command in English mode and asserts that **no Chinese
   character appears anywhere in the output, including in the files the program writes**.

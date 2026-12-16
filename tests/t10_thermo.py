@@ -94,10 +94,8 @@ TAB = {1: dict(bep=(0.54, 0.60), scale=(0.30, -0.68)),
        5: dict(bep=(0.31, 1.45), scale=(-0.85,  1.17))}
 sc = from_table(mech, TAB, desc_names=["E_N"], offset_Ga=off_Ga, offset_dG=off_dG)
 E1 = np.arange(-2.0, 2.0001, 0.01)
-from kinstep.hp import available as _hp_ok          # noqa: E402
-# 缺 mpmath 时 'auto' 一遇到要升级就报错（不悄悄退回 double），所以显式只要双精度
 res = scan(mech, sc, dict(T_K=T_EQ), [E1], p_gas={"H2": 75.0, "N2": 25.0, "NH3": 1.0},
-           A_pre=A_PRE, precision="auto" if _hp_ok() else "double", dps=60)
+           A_pre=A_PRE, precision="auto", dps=60)
 RNET, Y = np.asarray(d["Rnet"]), np.asarray(d["y"])
 rel = np.abs(res.rate_of(-1) / RNET[:, 4] - 1)
 relY = np.array([max(abs(res.theta[s][i] / Y[i, k] - 1)
@@ -105,12 +103,7 @@ relY = np.array([max(abs(res.theta[s][i] / Y[i, k] - 1)
 print("   %s" % res.summary().splitlines()[1].strip())
 print("   净速率最大相对差 %.3e ；覆盖度 %.3e" % (np.nanmax(rel), np.nanmax(relY)))
 # ★ 这条判据的 1e-8 是**建立在高精度升级之上**的：强吸附支上 1−z 低于 double 地板，
-#   没有 mpmath 就只能停在 ~1e-2（见正文 Fig.2 的 double-only 曲线）。
-#   mpmath 是可选件，所以缺它时改用"双精度本来能达到的水平"做判据，并说清楚，
-#   而不是报一个其实是"没装可选件"的失败。
-#   （这条路以前走不到：本套总先因缺第三方参考数据而按 77 跳过。）
-_tol, _why = (1e-8, "") if _hp_ok() else (
-    1e-1, "（mpmath 未装 ⇒ 仅双精度，判据放宽到 1e-1）")
-print("   ⇒ %s（T9 手工给偏移时是 2.705e-10）%s"
-      % ("✓ 热力学库接上后全链路不变" if np.nanmax(rel) < _tol else "❌", _why))
+#   只用 double 就只能停在 ~1e-2（见正文 Fig.2 的 double-only 曲线）。
+print("   ⇒ %s（T9 手工给偏移时是 2.705e-10）"
+      % ("✓ 热力学库接上后全链路不变" if np.nanmax(rel) < 1e-8 else "❌"))
 print("\n   数据来源：%s" % CITATION)

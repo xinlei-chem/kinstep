@@ -21,11 +21,7 @@ import scipy.io as sio
 from kinstep import mech as M
 from kinstep.analyze import energetics_from_arrays
 from kinstep.solve import steady_state, FlowReactor
-from kinstep.hp import available as _hp_ok
 import kinstep.drivers
-
-# 缺 mpmath 时 'auto' 一遇到要升级就报错（不悄悄退回 double），所以显式只要双精度
-PREC = "auto" if _hp_ok() else "double"
 
 REF, REF_SRC = refdata.catkinas_vars("map")
 d = REF
@@ -135,7 +131,7 @@ for it in t_order:
                 rr = steady_state(mech, en, state=dict(T_K=T_eq), p_gas=pgg or
                                   {"H2": PAR[i, 4], "N2": PAR[i, 5], "NH3": max(PAR[i, 6], 1e-12)},
                                   flow=fl, theta_guess=gg, ladder=lad, tol=1e-12,
-                                  precision=PREC, dps=60, strict_energy=False,
+                                  precision="auto", dps=60, strict_energy=False,
                                   ode_stages=3, ode_budget_s=3.0)
                 if rr.converged:
                     r = rr; break

@@ -20,12 +20,7 @@ from kinstep.scaling import from_table, fit_scaling
 from kinstep.scan import scan
 from kinstep.units import K_B_EV
 from kinstep import viz
-from kinstep.hp import available as _hp_ok
 import kinstep.drivers
-
-# 缺 mpmath 时 'auto' 一遇到要升级就报错（不悄悄退回 double），
-# 所以这里显式只要双精度，判据在 ④ 按双精度能达到的水平放宽。
-PREC = "auto" if _hp_ok() else "double"
 
 REF, REF_SRC = refdata.catkinas_vars("curve")
 OUT = _root.ROOT + "/notes/T9_figures"
@@ -79,7 +74,7 @@ eg2 = [np.max(np.abs(sc.energies(x)[1] - G0n[i])) for i, x in enumerate(E1)]
 print("   加偏移后 ΔG⁰ 对 G0n：最大 %.3e" % max(eg2))
 t0 = time.time()
 res = scan(mech, sc, dict(T_K=T_EQ), [E1], p_gas=P, A_pre=A_PRE,
-           precision=PREC, dps=60)
+           precision="auto", dps=60)
 print("   " + res.summary().replace("\n", "\n   "))
 relR = np.abs(res.rate_of(-1) / RNET[:, 4] - 1)
 relY = np.array([max(abs(res.theta[s][i] / Y[i, k] - 1) for k, s in enumerate(SP))
@@ -103,7 +98,7 @@ sc2 = from_table(mech, TAB2, desc_names=["E_N", "E_H"],
 ax_N = np.linspace(-1.5, 1.5, 31)
 ax_H = np.linspace(-0.4, 0.4, 21)
 res2 = scan(mech, sc2, dict(T_K=T_EQ), [ax_N, ax_H], p_gas=P, A_pre=A_PRE,
-            precision=PREC, dps=60)
+            precision="auto", dps=60)
 print("   " + res2.summary().replace("\n", "\n   "))
 # ★ 退化检验：E_H = 0 的那一列应当与 1D 结果一致（scaling 在 E_H=0 处退化为 1D）
 j0 = int(np.argmin(np.abs(ax_H)))
@@ -112,14 +107,10 @@ r1d = np.array([res.rate_of(-1)[np.argmin(np.abs(E1 - v))] for v in ax_N])
 r2d = res2.rate_of(-1)[:, j0]
 m = np.isfinite(r1d) & np.isfinite(r2d) & (r1d != 0)
 # ★ 1e-6 这个判据**建立在高精度升级之上**：强吸附支上 1−z 低于 double 地板，
-#   没装 mpmath 时两条路径只能一致到 ~1e-4（纯粹是双精度相消，不是扫描逻辑的问题）。
-#   mpmath 是可选件 ⇒ 缺它时按双精度能达到的水平判，并把原因印出来。
-#   （参考值随包分发之前，本套总先因缺 .mat 而按 77 跳过，这条路走不到。）
-_tol9, _why9 = (1e-6, "") if _hp_ok() else (
-    1e-3, "（mpmath 未装 ⇒ 仅双精度，判据放宽到 1e-3）")
+#   只用 double 时两条路径只能一致到 ~1e-4（纯粹是双精度相消，不是扫描逻辑的问题）。
 _dev9 = float(np.max(np.abs(r2d[m] / r1d[m] - 1)))
-print("     最大相对差 %.3e  %s%s"
-      % (_dev9, "✅ 2D 在 E_H=0 处退化为 1D" if _dev9 < _tol9 else "✗", _why9))
+print("     最大相对差 %.3e  %s"
+      % (_dev9, "✅ 2D 在 E_H=0 处退化为 1D" if _dev9 < 1e-6 else "✗"))
 
 print("\n══ ⑤ scaling 拟合（给自己有 DFT 数据的用户）══")
 rng = np.random.default_rng(7)
