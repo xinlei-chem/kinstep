@@ -114,6 +114,7 @@ chk "T9 全链路 Rnet"          t9_scan          '净速率 Rnet  最大 [0-9.e
 chk "T10 熵校正 5 个常数"      t10_thermo       'ΔG⁰ 最大差 [0-9.e+-]+'            1e-8
 chk "T10 全链路 Rnet"         t10_thermo       '净速率最大相对差 [0-9.e+-]+'      1e-7
 chk "T11 高精度 401 点 Rnet"  t11_highprec     '净速率 Rnet 最大 [0-9.e+-]+'      1e-8
+chk "T11 dps≥30 平台 E_N=+2"  t11_highprec     'dps≥30 平台与真值最大相对差 [0-9.e+-]+' 1e-8
 chk "T12 光催化电荷守恒"      t12_photo        '最大电荷失衡 = [0-9.e+-]+'        1e-10
 chk "T12 光阳极两条收支"      t12_photo        '^   两条收支最大失衡 [0-9.e+-]+'   1e-10
 chk "T12 光阴极两条收支"      t12_photo        '光阴极两条收支最大失衡 [0-9.e+-]+' 1e-10
@@ -173,7 +174,7 @@ done
 cd "$TMP"
 
 echo
-echo "══ ④c 文档里引用的关键数字不能漂（README / EXAMPLES.md / SI）══"
+echo "══ ④c 文档里引用的关键数字不能漂（README / EXAMPLES.md）══"
 dchk(){ grep -qF "$2" "$ROOT/$1" && ok "  $1 含「$2」" || no "  $1 缺「$2」"; }
 dchk README.md "2.4e-15"
 dchk README.md "1.4e-10"
@@ -181,15 +182,6 @@ dchk README.md "2.2e-16"
 dchk EXAMPLES.md "118.3 mV/dec"
 dchk EXAMPLES.md "1.394e+23"
 dchk EXAMPLES.md "1.793e-27"
-# ★ SI 里的数字同样不能漂：代码一改、SI 就该跟着改，不能只改一头。
-#   手稿不放进仓库（直接投期刊），这里只钉随仓库发布的 SI。
-dchk paper/SI.md "4.801095"
-# 断言总数也不能漂：加了测试就得回去改 SI 里的这几句话。
-# ⚠ paper/SI.md 描述的是 tag v0.1.0（版本 DOI 10.5281/zenodo.23613004）：v0.1.0 之后新加的
-#   测试不改 SI 里的这几个数；SI 换成新版本时再按那个版本统一更新。
-dchk paper/SI.md "82 assertions in total"
-dchk paper/SI.md  "82 passed / 0 failed / 0 skipped"
-dchk paper/SI.md  "77 passed / 0 failed / 5 skipped"
 
 echo
 echo "══ ⑤ 错误路径：报错要对，退出码要对 ══"

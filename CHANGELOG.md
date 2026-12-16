@@ -91,9 +91,12 @@ All notable changes to KinSTEP are recorded here. The format follows
   volcano and flow-reactor examples need, so a plain `pip install kinstep` must bring it in. The
   `highprec` extra is removed; `all` now only adds `matplotlib`. The regression suite checks the
   required dependencies first and no longer relaxes its thresholds when `mpmath` is absent.
-- The manuscript source (`paper/manuscript.md`) and its Word build scripts are no longer kept in the
-  repository; the v0.1.0 text remains in the v0.1.0 archive. The regression suite now pins only the
-  numbers of the Supplementary Information, so it counts 79 assertions instead of 91.
+- The manuscript and Supplementary Information sources (`paper/manuscript.md`, `paper/SI.md`), the
+  highlights, the Word build scripts and the threshold-sensitivity script are no longer kept in the
+  repository; the v0.1.0 versions remain in the v0.1.0 archive. The regression suite no longer
+  checks numbers quoted in those texts. The one physical result they covered and no test asserted,
+  the plateau of the arbitrary-precision net rate at `E_N = +2.00 eV` from 30 digits up, is now
+  compared directly with the reference in T11. The suite counts 76 assertions instead of 91.
 
 ## [0.1.0] - 2026-10-24
 

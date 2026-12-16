@@ -102,14 +102,18 @@ i = 400
 rd = dbl(i)
 print("   点 400（E_N=+2.00），真值 Rnet[5] = %.6e" % RNET[i, 4])
 print("   dps   r_net[5]            与真值相对差    1−z(最小)     耗时")
-prev = None
+plateau = []
 for dps in (20, 30, 40, 50, 60, 80):
     t0 = time.time(); rh = hp(i, dps=dps, guess=dict(rd.theta)); el = time.time() - t0
     omz = rh.one_minus_z[rh.one_minus_z > 0]
+    dev = abs(rh.rate_net[4] / RNET[i, 4] - 1)
+    if dps >= 30:
+        plateau.append(dev)
     print("   %3d   %.10e   %.3e    %.3e    %.2f s"
-          % (dps, rh.rate_net[4], abs(rh.rate_net[4] / RNET[i, 4] - 1),
-             omz.min() if omz.size else 0.0, el))
+          % (dps, rh.rate_net[4], dev, omz.min() if omz.size else 0.0, el))
 print("   ⇒ 位数不足时会残留误差；够了之后平台化 —— **这就是该取多少位的判据**")
+# 平台值约 3e-10，来自反推出的输入常数的精度，不是算术位数；断言在 run_all_tests.sh
+print("   dps≥30 平台与真值最大相对差 %.3e" % max(plateau))
 
 print("\n══ ⑤ ★★ 用 precision='auto' 重跑 T7 全部 401 点 ══")
 t0 = time.time()

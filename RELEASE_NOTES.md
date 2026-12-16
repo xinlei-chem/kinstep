@@ -156,11 +156,10 @@ kinstep/                 the package, 18 modules, about 6900 lines
 tests/                   14 numerical suites, about 2200 lines; _root.py and refdata.py make paths portable
 examples/                six runnable examples (ex1 … ex6)
 paper/
-  SI.md                  Supplementary Information
   make_figures.py        Figs. 1, 2, 3, S1
   make_fig4_maps.py      Fig. 4 (two-dimensional maps for four modalities; --replot redraws from npz)
   make_fig5_cli.py       Fig. 5 (command-line interface; re-runs the commands, stores no fixed text)
-  highlights.txt         highlights for submission
+  compare_catmap.py      comparison with the solution exported from CatMAP (SI/catmap_co_oxidation.json)
   figures/               all figures (*.pdf is shipped, *.png is not)
   SI/                    plottable raw data *.dat / *.npz and the full fig. 5 session
 ```
@@ -171,7 +170,8 @@ paper/
 > Chinese comments, which is unaffected — only filename encoding was at issue.
 
 `paper/` carries the **figure scripts, the plottable raw data of the SI (`*.dat`, `*.npz`) and the
-vector figures (`*.pdf`)**. The manuscript is not kept in the repository; it goes to the journal.
+vector figures (`*.pdf`)**. The manuscript and the text of the Supplementary Information are not
+kept in the repository; they go to the journal.
 The `.png` bitmaps are not included either, because the scripts regenerate them.
 
 **Not in the deposit:** the third-party reference data of section 2, `notes/` (an internal

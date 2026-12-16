@@ -23,14 +23,13 @@ recursive-include examples *.py
 # notes/ 是内部开发台账（中文、2000+ 行、含开发过程细节），不随存档发布。
 # 失败日志仍会写到 notes/ 下，所以 run_all_tests.sh 会自己 mkdir。
 # 论文材料：出图脚本 + 可作图原始数据 + 矢量图。
-# 不收 .docx/.png —— 手稿本身走期刊，位图体积大且由脚本可重出。
-recursive-include paper *.py *.md
-# 投稿往来材料（.gitignore 已排除）不随存档发布：recursive-include 按磁盘取文件，不看 git。
+# 手稿与 SI 正文不放进仓库（直接投期刊）；.docx/.png 也不收，位图由脚本可重出。
+recursive-include paper *.py
+# 投稿往来材料（.gitignore 已排除）不随存档发布：发布清单按磁盘取文件，不看 git。
 exclude paper/cover_letter*
 exclude paper/suggested_reviewers.md
-include paper/highlights.txt
-# ★ *.txt 不能漏：SI 正文写明 fig5 的完整终端会话「deposited with the SI」，
-#   而第一版只收了 *.dat *.npz，那句话就成了空头支票。
+# ★ *.txt 不能漏：SI 的数据文件表列出了命令行图的完整终端会话（fig5_cli_session.txt），
+#   只收 *.dat *.npz 的话那一项就落空。
 recursive-include paper/SI *.dat *.npz *.txt
 # ★ CatMAP 对照的导出值（GPLv3，须引用 Medford 2015）：只收它的求解输出，
 #   不收 CatMAP 本体。没有它 paper/compare_catmap.py 就跑不了。

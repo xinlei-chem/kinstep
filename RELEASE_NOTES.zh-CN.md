@@ -130,10 +130,10 @@ tests/                   14 套数值回归 ≈ 2200 行；_root.py / refdata.py
 examples/                6 个可直接跑的案例（ex1…ex6）
 notes/DEVLOG.md          逐条的坑：现象 → 根因 → 修复 → 防复发
 paper/
-  SI.md                  Supplementary Information
   make_figures.py        Fig.1 / 2 / 3 / S1
   make_fig4_maps.py      Fig.4（四模态二维彩图；--replot 从 npz 重绘）
   make_fig5_cli.py       Fig.5（命令行界面；每次真跑命令，不存死文本）
+  compare_catmap.py      与 CatMAP 导出解的对照（SI/catmap_co_oxidation.json）
   figures/               全部插图（*.pdf 随分发，*.png 不随）
   SI/                    可作图原始数据 *.dat / *.npz + fig5 完整会话
 ```
@@ -144,7 +144,7 @@ paper/
 > 文件**内容**仍是中文注释，那不受影响——出问题的只有文件名编码。
 
 `paper/` 里收的是**出图脚本、SI 的可作图原始数据（`*.dat`/`*.npz`）和矢量图（`*.pdf`）**；
-手稿不放进仓库，直接投期刊；`.png` 位图也不收，由脚本可重出。
+手稿和 SI 正文不放进仓库，直接投期刊；`.png` 位图也不收，由脚本可重出。
 
 **不在存档里**：`真值/`（第二节）、`notes/FAILED_*.log`、`__pycache__`、`paper/*.docx`、`paper/figures/*.png`。
 
