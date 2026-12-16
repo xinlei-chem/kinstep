@@ -68,26 +68,43 @@ class AnalyzeError(RuntimeError):
 
 # ══════════════════════ 从数组造 Energetics（扰动要用）══════════════════════
 def energetics_from_arrays(mech: Mechanism, Ga_fwd, dG_rxn, A_pre=None,
-                           source="user_given") -> Energetics:
+                           source="user_given", Sa_fwd=None,
+                           dS_rxn=None) -> Energetics:
     """把 (Ga_fwd, dG_rxn) 两个数组包成 `Energetics`。
 
     DRC 要反复**微扰能量再重解**，走 `Energetics(mech, {1: dict(...)})` 那条
     面向用户的路会不断重建 Val 并过闸；这里直接给数值层用。
+
+    给了 `Sa_fwd` / `dS_rxn`（eV/K）时，`Ga_fwd` / `dG_rxn` 就当**焓**读：
+    G(T) = H − T·S（见 rates 模块 docstring）。不给就是原来的自由能输入。
     """
     Ga = np.asarray(Ga_fwd, float)
     dG = np.asarray(dG_rxn, float)
     tab = {}
     for s in range(mech.n_step):
-        spec = dict(mode="tst", Ga_fwd=Val(float(Ga[s]), source),
-                    dG_rxn=Val(float(dG[s]), source))
+        spec = dict(mode="tst")
+        if Sa_fwd is None:
+            spec["Ga_fwd"] = Val(float(Ga[s]), source)
+        else:
+            spec["Ha_fwd"] = Val(float(Ga[s]), source)
+            spec["Sa_fwd"] = Val(float(np.asarray(Sa_fwd, float)[s]), source)
+        if dS_rxn is None:
+            spec["dG_rxn"] = Val(float(dG[s]), source)
+        else:
+            spec["dH_rxn"] = Val(float(dG[s]), source)
+            spec["dS_rxn"] = Val(float(np.asarray(dS_rxn, float)[s]), source)
         if A_pre is not None:
             spec["A_pre"] = Val(float(A_pre), "user_given")
         tab[s + 1] = StepEnergy(**spec)
     return Energetics(mech, tab)
 
 
-def _base_arrays(en: Energetics) -> Tuple[np.ndarray, np.ndarray, Optional[float]]:
-    """取出 Energetics 的 (Ga_fwd, dG_rxn, A_pre)。只支持全 tst 的输入。"""
+def _base_arrays(en: Energetics):
+    """取出 Energetics 的 (活化焓, 反应焓, A_pre, 活化熵, 反应熵)。只支持全 tst 的输入。
+
+    只给自由能时，焓就是那个自由能、熵为 None（DRC 照原样重建，结果逐位不变）。
+    给了熵时，DRC 扰动的是焓、熵不动 —— 在当前温度下等价于扰动自由能。
+    """
     cr = compile_rates(en, strict_energy=False)
     if np.any(cr.mode != 0):
         raise AnalyzeError(
@@ -100,7 +117,9 @@ def _base_arrays(en: Energetics) -> Tuple[np.ndarray, np.ndarray, Optional[float
         if np.ptp(a) > 0:
             raise AnalyzeError("各步的 A_pre 不同，DRC 暂不支持（请统一前因子）")
         A = float(a[0])
-    return cr.Ga_in.copy(), cr.dG_in.copy(), A
+    Sa = cr.Sa_in.copy() if any(se.uses_Hs_act for se in en.steps) else None
+    dS = cr.dS_in.copy() if any(se.uses_Hs_rxn for se in en.steps) else None
+    return cr.Ga_in.copy(), cr.dG_in.copy(), A, Sa, dS
 
 
 # ══════════════════════════════ 结果容器 ══════════════════════════════
@@ -199,7 +218,7 @@ def drc(mech: Mechanism, en: Energetics, state: Dict, driver: DriverStack = None
     """
     T_K = float(state["T_K"])
     kT = K_B_EV * T_K
-    Ga0, dG0, A_pre = _base_arrays(en)
+    Ga0, dG0, A_pre, Sa0, dS0 = _base_arrays(en)
     surf = mech.surface_species
     vacs = [mech.vacancy_of(s) for s in mech.sites if mech.vacancy_of(s) in mech.species]
     inter = surf + vacs
@@ -218,7 +237,8 @@ def drc(mech: Mechanism, en: Energetics, state: Dict, driver: DriverStack = None
     n_t = mech.n_step
 
     def lnr(Ga, dG, st, pg):
-        r = _solve(mech, energetics_from_arrays(mech, Ga, dG, A_pre),
+        r = _solve(mech, energetics_from_arrays(mech, Ga, dG, A_pre,
+                                                Sa_fwd=Sa0, dS_rxn=dS0),
                    st, driver, pg, c_liq, guess, tol, precision, dps, solve_kw)
         if not r.converged:
             return np.full(n_t, np.nan)
@@ -332,6 +352,98 @@ def drc_descriptor(desc_values, rate_curve, T_K):
         lr = np.log(np.abs(r))
     g = np.gradient(lr, x, edge_order=2)
     return -K_B_EV * T_K * g
+
+
+@dataclass
+class AdmittanceResult:
+    """法拉第导纳谱。Y = δj/δU，单位 A m⁻² V⁻¹；j 以氧化（阳极）为正。"""
+    f_Hz: np.ndarray
+    Y: np.ndarray                   # 复数，与 f_Hz 一一对应
+    Y0: complex                     # ω → 0：等于稳态极化曲线的斜率 dj/dU
+    Y_inf: float                    # ω → ∞：覆盖度来不及变，= 1/R_ct
+    tau: np.ndarray                 # 覆盖度的弛豫时间 s（−1/Re 特征值）
+    jac: np.ndarray                 # ∂f/∂θ
+    notes: List[str] = field(default_factory=list)
+
+    @property
+    def Z(self):
+        """法拉第阻抗 Ω m²。"""
+        return 1.0 / self.Y
+
+
+def faradaic_admittance(mech: Mechanism, en: Energetics, state: Dict, freqs_Hz,
+                        driver: DriverStack, p_gas: Dict = None, c_liq: Dict = None,
+                        base: SteadyResult = None, dU: float = 1e-6, rel_h: float = 1e-6,
+                        tol: float = 1e-12, strict_energy: bool = True) -> AdmittanceResult:
+    r"""在稳态解处线性化，得到小信号法拉第导纳 Y_F(ω)。
+
+        dθ/dt = f(θ, U),   j = g(θ, U)
+        Y_F(ω) = ∂g/∂U + (∂g/∂θ)·(iω·I − ∂f/∂θ)⁻¹·(∂f/∂U)
+
+    用途：与交流伏安、阻抗、方波傅里叶导纳伏安测到的"频率 × 电位"谱逐点对照；
+    吸附中间体的弛豫表现为一段赝电容，它的频率位置是机理的指纹。
+
+    ⚠ 只含法拉第过程：不含双电层电容（总导纳 = Y_F + iω·C_dl，C_dl 由用户另给）、
+      不含传质（气相与液相活度固定）、不含溶液电阻。
+
+    数值做法：雅可比用中心差分。质量作用速率对 θ 是至多二次的多项式，中心差分对二次式
+    精确，所以步长只影响舍入；覆盖度步长取 `rel_h`×min(θ_k, 同位点空位)，保证不越界。
+    对 U 指数依赖，dU = 1e-6 V 时截断误差约 (dU·e/k_BT)²/6 ≈ 3e-10。
+    验证见 T19：低频极限对逐点重解的 dj/dU、时域小正弦对瞬态求解器。
+    """
+    from .rates import activities, rates_factored
+    if driver is None:
+        raise AnalyzeError("导纳谱要电流：请给带 electro 的 DriverStack")
+    T_K = float(state["T_K"])
+    if "U_elec" not in state:
+        raise AnalyzeError("state 里没有 U_elec —— 导纳是对电位的响应")
+    if base is None:
+        base = steady_state(mech, en, state=state, driver=driver, p_gas=p_gas, c_liq=c_liq,
+                            tol=tol, strict_energy=strict_energy)
+    if not base.converged:
+        raise AnalyzeError("稳态没收敛，线性化无从谈起")
+    cr = compile_rates(en, strict_energy=strict_energy)
+    surf = mech.surface_species
+    nu_surf = np.asarray(mech.nu, float)[:, [mech.species_order.index(n) for n in surf]]
+    th0 = np.array([float(base.theta[n]) for n in surf])
+    U0 = float(state["U_elec"])
+
+    def fg(th, U):
+        st = dict(state)
+        st["U_elec"] = U
+        thd = dict(zip(surf, th))
+        rc = apply_state(cr, T_K, driver, st, thd if driver.needs_theta else None)
+        act = activities(mech, thd, p_gas, c_liq)
+        _, _, rn = rates_factored(mech, rc, act, cr.a_r, cr.a_p)
+        obs = driver.observables(mech, {"rate_net": rn, "theta": thd}, st)
+        if "j_curr" not in obs:
+            raise AnalyzeError("driver 没有输出 j_curr —— 导纳谱需要 electro driver")
+        return nu_surf.T @ rn, float(obs["j_curr"])
+
+    n = len(surf)
+    J, C = np.zeros((n, n)), np.zeros(n)
+    for k, nm in enumerate(surf):
+        site = mech.species[nm].site
+        vac = 1.0 - sum(th0[i] for i, m in enumerate(surf) if mech.species[m].site == site)
+        h = rel_h * max(min(th0[k], vac), 1e-300)
+        tp, tm = th0.copy(), th0.copy()
+        tp[k] += h
+        tm[k] -= h
+        (fp, jp), (fm, jm) = fg(tp, U0), fg(tm, U0)
+        J[:, k] = (fp - fm) / (2 * h)
+        C[k] = (jp - jm) / (2 * h)
+    (fp, jp), (fm, jm) = fg(th0, U0 + dU), fg(th0, U0 - dU)
+    B = (fp - fm) / (2 * dU)
+    D = (jp - jm) / (2 * dU)
+
+    f = np.atleast_1d(np.asarray(freqs_Hz, float))
+    Y = np.array([D + C @ np.linalg.solve(2j * np.pi * fi * np.eye(n) - J, B) for fi in f])
+    Y0 = complex(D - C @ np.linalg.solve(J, B))
+    ev = np.linalg.eigvals(J)
+    with np.errstate(divide="ignore"):
+        tau = -1.0 / ev.real
+    return AdmittanceResult(f_Hz=f, Y=Y, Y0=Y0, Y_inf=float(D), tau=tau, jac=J,
+                            notes=["只含法拉第过程：总导纳 = Y_F + iω·C_dl；不含传质与溶液电阻"])
 
 
 def tafel_slope(U_values, j_values):

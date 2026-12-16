@@ -31,6 +31,18 @@ and which measurement forced it.)
 | `"collision"`| kf = S0·A_site·P0/√(2π m k_BT) | **吸附步**（无过渡态） | 碰撞理论，CATKINAS 同 |
 | `"given"`   | kf = kf0（实验/拟合值） | Koper 这类现象学模型 | Ager notebook |
 
+★ 焓与熵分开给（变温动力学要用）
+--------------------------------
+`Ga_fwd`、`dG_rxn` 是**自由能**，只给它们等于假定各温度下都是同一个数，即熵为 0。
+要和变温实验逐温度对照（表观活化能、指前因子、活化熵随电位变），就改给焓和熵：
+
+    Ga(T) = Ha_fwd − T·Sa_fwd          （tst 路，代替 Ga_fwd）
+    ΔG(T) = dH_rxn − T·dS_rxn          （tst / collision 路，代替 dG_rxn）
+
+熵的单位是 **eV/K**（1 J/(mol·K) = 1.0364e-5 eV/K）。两对各自二选一、成对给。
+内部统一存成"焓 + 熵"（只给 Ga_fwd 时就是焓 = Ga_fwd、熵 = 0），
+所以熵为 0 时与只给自由能的结果**逐位相同**（T18 ②）。
+
 ★★★ 逆向常数**永不独立给**：`kr = kf / Keq`
 ------------------------------------------------
     Keq = exp(−dG_rxn / k_BT)
@@ -106,8 +118,8 @@ class RateModelError(ValueError):
 class StepEnergy:
     """**一个基元步**的能量/常数输入。用户只填自己这条路需要的几项。
 
-    `mode="tst"`        需要 Ga_fwd + dG_rxn
-    `mode="collision"`  需要 dG_rxn + mass_amu（+ 可选 sticking / A_site_m2）
+    `mode="tst"`        需要 Ga_fwd（或 Ha_fwd + Sa_fwd）+ dG_rxn（或 dH_rxn + dS_rxn）
+    `mode="collision"`  需要 dG_rxn（或 dH_rxn + dS_rxn）+ mass_amu（+ 可选 sticking / A_site_m2）
     `mode="given"`      需要 kf0（+ 可选 kr0；给了 kr0 就反推 dG_rxn）
     """
     mode: str = "tst"
@@ -122,15 +134,49 @@ class StepEnergy:
     mass_amu: Optional[Val] = None
     sticking: Optional[Val] = None
     A_site_m2: Optional[Val] = None
+    #: 焓 + 熵（eV、eV/K），分别代替 Ga_fwd 与 dG_rxn，见模块 docstring
+    Ha_fwd: Optional[Val] = None
+    Sa_fwd: Optional[Val] = None
+    dH_rxn: Optional[Val] = None
+    dS_rxn: Optional[Val] = None
 
     def __post_init__(self):
         if self.mode not in RATE_MODES:
             raise RateModelError("mode 只能是 %s，收到 %r" % (list(RATE_MODES), self.mode))
         for k in ("Ga_fwd", "dG_rxn", "A_pre", "kf0", "kr0",
-                  "mass_amu", "sticking", "A_site_m2"):
+                  "mass_amu", "sticking", "A_site_m2",
+                  "Ha_fwd", "Sa_fwd", "dH_rxn", "dS_rxn"):
             v = getattr(self, k)
             if v is not None and not isinstance(v, Val):
                 setattr(self, k, as_val(v))
+        self._check_pair("Ga_fwd", "Ha_fwd", "Sa_fwd", ("tst",))
+        self._check_pair("dG_rxn", "dH_rxn", "dS_rxn", ("tst", "collision"))
+
+    def _check_pair(self, g, h, s, modes):
+        """自由能 `g` 与焓熵对 (`h`, `s`) 二选一；焓熵必须成对给。"""
+        hv, sv = getattr(self, h), getattr(self, s)
+        if hv is None and sv is None:
+            return
+        if self.mode not in modes:
+            raise RateModelError("%s / %s 只能用在 mode=%s 的步上，这一步是 %r"
+                                 % (h, s, "/".join(modes), self.mode))
+        if hv is None or sv is None:
+            raise RateModelError(
+                "%s 与 %s 要成对给：G(T) = %s − T·%s。只给一个没法算出各温度下的 %s。"
+                % (h, s, h, s, g))
+        gv = getattr(self, g)
+        if gv is not None and not gv.is_missing:
+            raise RateModelError(
+                "%s 与 (%s, %s) 二选一：前者是某一温度下的自由能，后者给出每个温度下的自由能，"
+                "同时给就不知道该信哪个。" % (g, h, s))
+
+    @property
+    def uses_Hs_act(self) -> bool:
+        return self.Ha_fwd is not None
+
+    @property
+    def uses_Hs_rxn(self) -> bool:
+        return self.dH_rxn is not None
 
 
 def _default_sticking():
@@ -215,7 +261,8 @@ class Energetics:
             # 给了 kr0 ⇒ 反推 dG_rxn（见模块 docstring）；没给就必须给 dG_rxn
             if se.kr0 is not None and not se.kr0.is_missing:
                 se.dG_rxn = Val(None, "REQUIRED")   # 占位，compile 时由 kf0/kr0 反推
-        if se.mode == "tst" and (se.Ga_fwd is None or se.Ga_fwd.is_missing):
+        if se.mode == "tst" and not se.uses_Hs_act and (se.Ga_fwd is None
+                                                         or se.Ga_fwd.is_missing):
             se.Ga_fwd = Val.required(
                 _t("第 %d 步走过渡态理论，需要正向活化自由能 Ga_fwd (eV)" % (idx + 1),
                    "step %d uses transition-state theory and needs the forward "
@@ -224,8 +271,8 @@ class Energetics:
         #   而 `kinstep new` 的输出承诺「每个能量槽位都标了要算什么」—— 自相矛盾，
         #   而且恰好落在审稿人跑的第一条命令上（HER 模板 6 个缺口里有 3 个是它）。
         #   `given` 模式不在此列：那边给了 kr0 就反推 dG_rxn，已有自己的占位逻辑。
-        if se.mode in ("tst", "collision") and (se.dG_rxn is None
-                                                or se.dG_rxn.is_missing):
+        if se.mode in ("tst", "collision") and not se.uses_Hs_rxn and (
+                se.dG_rxn is None or se.dG_rxn.is_missing):
             se.dG_rxn = Val.required(
                 _t("第 %d 步需要反应自由能 dG_rxn (eV) = G(产物) − G(反应物)，"
                    "它定逆向速率常数 kr = kf/Keq" % (idx + 1),
@@ -242,6 +289,10 @@ class Energetics:
             keys = {"tst": ("Ga_fwd", "dG_rxn", "A_pre"),
                     "collision": ("dG_rxn", "mass_amu", "sticking", "A_site_m2"),
                     "given": ("kf0", "kr0")}[se.mode]
+            if se.uses_Hs_act:
+                keys = tuple(k for k in keys if k != "Ga_fwd") + ("Ha_fwd", "Sa_fwd")
+            if se.uses_Hs_rxn:
+                keys = tuple(k for k in keys if k != "dG_rxn") + ("dH_rxn", "dS_rxn")
             for k in keys:
                 v = getattr(se, k)
                 if v is None:
@@ -305,47 +356,6 @@ def k_collision(mass_amu, T_K, sticking=1.0, A_site_m2=9.0e-20, P_ref_Pa=P0_PA):
             / math.sqrt(2.0 * math.pi * m * K_B * T_K))
 
 
-def _base_constants(en: Energetics, T_K: float):
-    """算 U=0 / 无外场下的 (kf_0, Keq_0, Ga_0, dG_0)，以及提示信息。"""
-    n = en.mech.n_step
-    kf0 = np.zeros(n)
-    dG0 = np.zeros(n)
-    Ga0 = np.full(n, np.nan)
-    notes: List[str] = []
-    kT = K_B_EV * T_K
-    for i, se in enumerate(en.steps):
-        if se.mode == "given":
-            kf0[i] = float(se.kf0)
-            if se.kr0 is not None and not se.kr0.is_missing:
-                # ★ 反推而不是直接用两个独立值（见模块 docstring）
-                Keq_implied = float(se.kf0) / float(se.kr0)
-                dG0[i] = -kT * math.log(Keq_implied)
-                notes.append(
-                    "第%d步 由 kf0=%.4g / kr0=%.4g 反推：Keq=%.4g ⇒ dG_rxn=%+.4f eV"
-                    "（请核对这个隐含的热力学量是否合理）"
-                    % (i + 1, float(se.kf0), float(se.kr0), Keq_implied, dG0[i]))
-            else:
-                dG0[i] = float(se.dG_rxn)
-        elif se.mode == "collision":
-            kf0[i] = k_collision(float(se.mass_amu), T_K,
-                                 float(se.sticking), float(se.A_site_m2))
-            dG0[i] = float(se.dG_rxn)
-            notes.append("第%d步 碰撞理论：kf=%.4g s⁻¹（S0=%g, A_site=%.3g m², M=%g）"
-                         % (i + 1, kf0[i], float(se.sticking),
-                            float(se.A_site_m2), float(se.mass_amu)))
-        else:                                    # tst
-            Ga0[i] = float(se.Ga_fwd)
-            A = None if se.A_pre is None or se.A_pre.is_missing else float(se.A_pre)
-            kf0[i] = k_tst(Ga0[i], T_K, A)
-            dG0[i] = float(se.dG_rxn)
-            # ★ 物理合理性：活化能不能低于反应能（否则逆向无势垒，Ga_rev<0）
-            if Ga0[i] < dG0[i] - 1e-9:
-                notes.append("⚠ 第%d步 Ga_fwd=%.3f < dG_rxn=%.3f ⇒ 逆向势垒为负 %.3f eV，"
-                             "这在物理上说不通，请核对能量" % (i + 1, Ga0[i], dG0[i],
-                                                        Ga0[i] - dG0[i]))
-    return kf0, dG0, Ga0, notes
-
-
 #: mode 的数值编码（编译后内层只认整数，不认字符串）
 _MODE_CODE = {"tst": 0, "collision": 1, "given": 2}
 
@@ -369,8 +379,10 @@ class CompiledRates:
     """
     mech: Mechanism
     mode: np.ndarray            # 0=tst 1=collision 2=given
-    Ga_in: np.ndarray           # tst 的 Ga_fwd（其余为 nan）
-    dG_in: np.ndarray           # 直接给的 dG_rxn（给了 kr0 的步为 nan）
+    Ga_in: np.ndarray           # tst 的活化焓：Ha_fwd，或只给 Ga_fwd 时就是它（其余为 nan）
+    dG_in: np.ndarray           # 反应焓：dH_rxn，或直接给的 dG_rxn（给了 kr0 的步为 nan）
+    Sa_in: np.ndarray           # 活化熵 eV/K（没给为 0）；Ga(T) = Ga_in − T·Sa_in
+    dS_in: np.ndarray           # 反应熵 eV/K（没给为 0）；ΔG(T) = dG_in − T·dS_in
     Keq_given: np.ndarray       # 由 kf0/kr0 反推的 Keq（其余为 nan）
     A_pre: np.ndarray           # tst 前因子（nan = 用 k_BT/h）
     kf_given: np.ndarray        # given 的 kf0
@@ -384,14 +396,18 @@ class CompiledRates:
     notes: List[str] = field(default_factory=list)
 
     def base_at_T(self, T_K):
-        """算 U=0 / 无外场下的 (kf_0, dG_0, Ga_0)。**纯 numpy，无 Python 对象。**"""
+        """算 U=0 / 无外场下的 (kf_0, dG_0, Ga_0)。**纯 numpy，无 Python 对象。**
+
+        Ga_0、dG_0 都是**这个温度下**的自由能（焓 − T·熵）；熵为 0 时就是输入值本身。
+        """
         kT = K_B_EV * T_K
+        Ga_T = self.Ga_in - T_K * self.Sa_in          # 非 tst 步仍为 nan
         kf = np.where(self.mode == 2, self.kf_given, 0.0)
         # tst
         m0 = self.mode == 0
         if m0.any():
             A = np.where(np.isnan(self.A_pre), K_B * T_K / H_PLANCK, self.A_pre)
-            kf = np.where(m0, A * np.exp(-np.nan_to_num(self.Ga_in, nan=0.0) / kT), kf)
+            kf = np.where(m0, A * np.exp(-np.nan_to_num(Ga_T, nan=0.0) / kT), kf)
         # collision
         m1 = self.mode == 1
         if m1.any():
@@ -400,9 +416,10 @@ class CompiledRates:
                   / np.sqrt(2.0 * np.pi * np.where(m > 0, m, 1.0) * K_B * T_K))
             kf = np.where(m1, kc, kf)
         # dG：直接给的用给的；由 kf0/kr0 反推的随温度走
-        dG = np.where(np.isnan(self.Keq_given), np.nan_to_num(self.dG_in, nan=0.0),
+        dG = np.where(np.isnan(self.Keq_given),
+                      np.nan_to_num(self.dG_in, nan=0.0) - T_K * self.dS_in,
                       -kT * np.log(np.where(np.isnan(self.Keq_given), 1.0, self.Keq_given)))
-        return kf, dG, self.Ga_in.copy()
+        return kf, dG, Ga_T
 
 
 def compile_rates(en: Energetics, strict_energy: bool = True) -> CompiledRates:
@@ -413,9 +430,15 @@ def compile_rates(en: Energetics, strict_energy: bool = True) -> CompiledRates:
     mode = np.zeros(n, int)
     Ga_in, dG_in, Keq_g, A_pre, kf_g = z(), z(), z(), z(), z()
     mass, stick, area = z(), z(), z()
+    Sa_in, dS_in = np.zeros(n), np.zeros(n)
     notes: List[str] = []
     for i, se in enumerate(en.steps):
         mode[i] = _MODE_CODE[se.mode]
+        # 内部一律存"焓 + 熵"：给的是自由能，就当焓、熵记 0
+        if se.uses_Hs_rxn:
+            dH, dS_in[i] = float(se.dH_rxn), float(se.dS_rxn)
+        elif se.mode != "given":
+            dH = float(se.dG_rxn)
         if se.mode == "given":
             kf_g[i] = float(se.kf0)
             if se.kr0 is not None and not se.kr0.is_missing:
@@ -429,18 +452,33 @@ def compile_rates(en: Energetics, strict_energy: bool = True) -> CompiledRates:
         elif se.mode == "collision":
             mass[i], stick[i], area[i] = (float(se.mass_amu), float(se.sticking),
                                           float(se.A_site_m2))
-            dG_in[i] = float(se.dG_rxn)
+            dG_in[i] = dH
             notes.append("第%d步 碰撞理论：S0=%g, A_site=%.3g m², M=%g"
                          % (i + 1, stick[i], area[i], mass[i]))
         else:
-            Ga_in[i] = float(se.Ga_fwd)
-            dG_in[i] = float(se.dG_rxn)
+            if se.uses_Hs_act:
+                Ga_in[i], Sa_in[i] = float(se.Ha_fwd), float(se.Sa_fwd)
+            else:
+                Ga_in[i] = float(se.Ga_fwd)
+            dG_in[i] = dH
             if se.A_pre is not None and not se.A_pre.is_missing:
                 A_pre[i] = float(se.A_pre)
-            if Ga_in[i] < dG_in[i] - 1e-9:
-                notes.append("⚠ 第%d步 Ga_fwd=%.3f < dG_rxn=%.3f ⇒ 逆向势垒为负 %.3f eV，"
+            # 逆向势垒 G_rev(T) = (Ga_in − dG_in) − T·(Sa_in − dS_in)。
+            # 焓差为负且熵差不为负 ⇒ 任何温度下都为负，物理上说不通。熵都为 0 时就是 Ga < dG
+            if Ga_in[i] < dG_in[i] - 1e-9 and Sa_in[i] >= dS_in[i]:
+                notes.append("⚠ 第%d步 活化 %.3f < 反应 %.3f eV（焓或自由能）⇒ 逆向势垒为负 %.3f eV，"
                              "这在物理上说不通，请核对能量"
                              % (i + 1, Ga_in[i], dG_in[i], Ga_in[i] - dG_in[i]))
+    # ★ 平均场近邻因子 n_neighbor（可选，逐步给：`{n_neighbor: 4.0}`）
+    #
+    # 双吸附态反应 A* + B* → … 要求两者**相邻**；平均场下每个位点的 A–B 近邻对数
+    # = Z·θ_A·θ_B，所以速率要乘一个配位数 Z。Koper(1998) 的 CO stripping 就是
+    # `v2 = Z·k2·θ_OH·θ_CO`，Z = 4。
+    #
+    # ⚠ 它**只乘在 r_fwd 上，不改 zrev** —— 因为本包的 zrev 由 ΔG 与活度直接算
+    # （见 rates_factored），与 kf/kr 无关。等价于把 kf 与 kr 同乘 Z，
+    # 所以**平衡位置不变** —— 这是唯一不破坏细致平衡的放法：
+    # 组合计数因子是"位点配对统计"，不是热力学量，不许动 Keq。
     pref = np.array([float(st.params.get("n_neighbor", 1.0)) for st in en.mech.steps])
     if np.any(pref != 1.0):
         notes.append("近邻因子 n_neighbor = %s（只乘净速率，不改平衡位置）"
@@ -449,7 +487,7 @@ def compile_rates(en: Energetics, strict_energy: bool = True) -> CompiledRates:
         notes.append(report_defaults(defaulted))
     a_r, a_p = _side_matrices(en.mech)
     return CompiledRates(mech=en.mech, mode=mode, Ga_in=Ga_in, dG_in=dG_in,
-                         Keq_given=Keq_g, A_pre=A_pre, kf_given=kf_g,
+                         Sa_in=Sa_in, dS_in=dS_in, Keq_given=Keq_g, A_pre=A_pre, kf_given=kf_g,
                          mass_amu=mass, sticking=stick, A_site=area,
                          prefactor=pref, reversible=en_reversible(en.mech),
                          a_r=a_r, a_p=a_p, notes=notes)
@@ -482,47 +520,13 @@ def rate_constants(en: Energetics, T_K: float, driver: Optional[DriverStack] = N
 
     ⚠ **不要在循环里调它** —— 它每次都会跑一遍来源闸。
     循环里请用 `compile_rates()` 一次 + `apply_state()` 多次（见 CompiledRates 的说明）。
+
+    它与求解器走的是**同一条**数值路径，所以这里看到的常数就是求解时用的常数。
     """
-    defaulted = en.check(strict_energy=strict_energy)
-    kf_0, dG_0, Ga_0, notes = _base_constants(en, T_K)
-    kT = K_B_EV * T_K
-
-    Ga_c, dG_c = Ga_0.copy(), dG_0.copy()
-    if driver is not None:
-        # ★ Ga_0 对 given/collision 路是 nan；driver 做的是**加减**，nan 会穿透，
-        #   所以先用 0 占位送进去，再把修正量取回来 —— 修正量本身是有限的。
-        Ga_in = np.where(np.isfinite(Ga_0), Ga_0, 0.0)
-        Ga_c_in, dG_c = driver.modify_energies(en.mech, Ga_in, dG_0, state, theta)
-        dGa = np.asarray(Ga_c_in, float) - Ga_in          # ΔGa
-        Ga_c = Ga_0 + dGa                                  # nan 的仍是 nan，符合语义
-    else:
-        dGa = np.zeros_like(dG_0)
-
-    ddG = dG_c - dG_0                                      # ΔΔG
-    kf = kf_0 * np.exp(-dGa / kT)
-    Keq = np.exp(-dG_c / kT)
-    with np.errstate(divide="ignore", over="ignore"):
-        kr = np.where(en_reversible(en.mech), kf / Keq, 0.0)
-
-    # ★ 平均场近邻因子 n_neighbor（可选，逐步给：`{n_neighbor: 4.0}`）
-    #
-    # 双吸附态反应 A* + B* → … 要求两者**相邻**；平均场下每个位点的 A–B 近邻对数
-    # = Z·θ_A·θ_B，所以速率要乘一个配位数 Z。Koper(1998) 的 CO stripping 就是
-    # `v2 = Z·k2·θ_OH·θ_CO`，Z = 4。
-    #
-    # ⚠ 它**只乘在 r_fwd 上，不改 zrev** —— 因为本包的 zrev 由 ΔG 与活度直接算
-    # （见 rates_factored），与 kf/kr 无关。等价于把 kf 与 kr 同乘 Z，
-    # 所以**平衡位置不变** —— 这是唯一不破坏细致平衡的放法：
-    # 组合计数因子是"位点配对统计"，不是热力学量，不许动 Keq。
-    prefactor = np.array([float(st.params.get("n_neighbor", 1.0))
-                          for st in en.mech.steps])
-    if np.any(prefactor != 1.0):
-        notes.append("近邻因子 n_neighbor = %s（只乘净速率，不改平衡位置）"
-                     % np.array2string(prefactor, precision=3))
-    if defaulted:
-        notes.append(report_defaults(defaulted))
-    return RateConstants(kf=kf, kr=kr, Keq=Keq, Ga_used=Ga_c, dG_used=dG_c,
-                         T_K=float(T_K), prefactor=prefactor, notes=notes)
+    cr = compile_rates(en, strict_energy=strict_energy)
+    rc = apply_state(cr, T_K, driver, state, theta)
+    rc.notes = list(cr.notes)
+    return rc
 
 
 def en_reversible(mech: Mechanism) -> np.ndarray:

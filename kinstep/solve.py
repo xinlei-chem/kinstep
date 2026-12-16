@@ -285,7 +285,8 @@ def transient(mech: Mechanism, en: Energetics, theta0: Dict[str, float],
               p_gas: Dict[str, float] = None, c_liq: Dict[str, float] = None,
               n_eval: int = 200, t_eval=None, method: str = "Radau",
               rtol: float = 1e-8, atol: float = 1e-12,
-              strict_energy: bool = True) -> TransientResult:
+              strict_energy: bool = True,
+              budget_s: float = None) -> TransientResult:
     """积分 dθ/dt = νᵀ·r_net。
 
     参数
@@ -294,6 +295,18 @@ def transient(mech: Mechanism, en: Energetics, theta0: Dict[str, float],
     t_span : (t0, t1) 或 一个数（= (0, 该数)）
     protocol : 工况协议；不给就用 `Constant(T_K=298.15)`
     method : 'Radau'(默认) / 'BDF' / 'LSODA' —— **都是隐式的**，原因见模块 docstring
+    budget_s : 这一次积分的墙钟预算（秒）；不给就不限。
+
+        ★ 2026-10-27 踩的坑（必须留着）：`solve_ivp` 既没有步数上限也没有墙钟上限。
+          氨合成算例在"强 N 吸附 + 低温 + 高压"的角落（θ_max ≈ 0.92，接近饱和）
+          刚性极强，BDF 的步长被压到天文级小 —— 耗时随压力爆炸：
+          P=140 bar 0.64 s → 160 bar 6.5 s → 180 bar 33.8 s → 200 bar **无界**。
+          4400 点的扫描里有 6 个点落在这个角，**6 个 worker 各空转 2 天 8 小时**。
+          `steady_state` 那边原本就有 `ode_budget_s`，但它只在 `transient()`
+          **返回之后**才检查 —— 一次永不返回的积分直接把闸绕过去了。
+        ⇒ 预算必须在**右端函数内部**生效（它一步要被调上千次），超了立刻抛
+          `SolverError`。`steady_state` 的阶梯本来就 `except Exception` 接住它、
+          退回上一级初值交给牛顿，所以这个改动把"挂"变成"降级"，不改语义。
 
     ★ 温度从哪来
     ------------
@@ -354,8 +367,25 @@ def transient(mech: Mechanism, en: Energetics, theta0: Dict[str, float],
     _af, _ar, _ap = activities, cr.a_r, cr.a_p
     _nuT = nu_surf.T
 
+    # 墙钟闸：每 256 次右端调用查一次表（time.time() 本身便宜，但右端是热路径）
+    if budget_s is not None and budget_s > 0:
+        import time as _time
+        _deadline = _time.time() + float(budget_s)
+    else:
+        _deadline = None
+
     def rhs(t, y):
         counter["n"] += 1
+        if _deadline is not None and counter["n"] % 256 == 0:
+            import time as _time2
+            if _time2.time() > _deadline:
+                raise SolverError(
+                    "积分超出墙钟预算 %.3g s（已调右端 %d 次，积到 t=%.3g s / %.3g s）。\n"
+                    "这通常是**刚性角落**：覆盖度接近饱和（θ→1）或某步 kf/kr 跨几十个数量级，"
+                    "隐式求解器把步长压到天文级小。\n"
+                    "对策：① 放宽 rtol/atol；② 换 method；③ 本来就只要个初值的话，"
+                    "让调用方接住本异常、用上一级的 θ 继续（steady_state 就是这么做的）。"
+                    % (budget_s, counter["n"], t, t1))
         rc, _ = _rc_at(t)
         act = _af(mech, dict(zip(surf, y)), p_gas, c_liq)
         _, _, rn = rates_factored(mech, rc, act, _ar, _ap)
@@ -643,21 +673,36 @@ def _steady_residual(cr, rc, mech, surf, vac_names, site_of, x, row_scale,
     return F, J, dict(R_f=R_f, z=z, omz=omz, ln_z=ln_z, r_net=r_net, theta=th)
 
 
-def _hp_inputs(cr):
-    """从 CompiledRates 取出高精度后端要的 (Ga, dG, A_pre)。
+def _hp_inputs(cr, rc):
+    """取出高精度后端要的 (Ga, dG, A_pre)：**这个工况下实际生效的能量**。
 
-    `given`/`collision` 的步没有 Ga ⇒ 折算成**等效 Ga**（与 CATKINAS 的 Ean 同一思路）：
-    `kf = A·exp(−Ga/kT)` 反解 `Ga = −kT·ln(kf/A)`，这样高精度后端只需处理一种形式。
+    必须从 `rc`（施加过工况的速率常数）取，不能从 `cr`（编译层）取：
+    编译层的能量既没有 driver 修正（电位、外场），也没有减掉 T·熵。
+
+    ★ 2026-12-09 实测的真缺陷（v0.1.0 起就在）：原先这里返回 `cr.Ga_in, cr.dG_in`。
+      HER 两步机理、U = −0.20 V：double 给 j = −9.29e4 A/m²，precision='high'
+      给 −1.86e3 A/m² —— 恰好是 U = 0 的电流。高精度后端**悄悄丢掉了电位**，
+      而 precision='auto' 判定精度不足时会自动升到这条路，结果照样"收敛"。
+      T18 ⑥ 守着这一条。
+
+    前因子：高精度后端对所有步用同一个 A。前因子与它不同的步
+    （`given`/`collision` 的步没有 Ga；tst 步各自给了不同 A_pre）
+    折算成**等效 Ga** `Ga = −kT·ln(kf/A)`（与 CATKINAS 的 Ean 同一思路），
+    这样高精度后端只需处理一种形式，kf 不变。
     """
     import numpy as _np
     from .units import K_B, H_PLANCK, K_B_EV
-    kT = K_B_EV * 298.15                 # 只用于形状；真正的 kT 在 hp 内按 T_K 重算
-    A = None
-    if _np.any(_np.isfinite(cr.A_pre)):
-        a = cr.A_pre[_np.isfinite(cr.A_pre)]
-        if _np.ptp(a) == 0:
-            A = float(a[0])
-    return cr.Ga_in.copy(), cr.dG_in.copy(), A
+    T_K = rc.T_K
+    A_std = K_B * T_K / H_PLANCK
+    a = cr.A_pre[_np.isfinite(cr.A_pre)]
+    A = float(a[0]) if a.size and _np.ptp(a) == 0 else None
+    A_eff = A_std if A is None else A
+    A_step = _np.where(_np.isfinite(cr.A_pre), cr.A_pre, A_std)
+    Ga = _np.array(rc.Ga_used, float)
+    redo = ~_np.isfinite(Ga) | (A_step != A_eff)
+    if redo.any():
+        Ga[redo] = -K_B_EV * T_K * _np.log(rc.kf[redo] / A_eff)
+    return Ga, _np.array(rc.dG_used, float), A
 
 
 def _flux_project(mech, surf, r0, R_f, eps=1e-16):
@@ -922,11 +967,15 @@ def steady_state(mech: Mechanism, en: Energetics, state: Dict = None,
         _t_begin = _time.time()
         for stage in range(max(1, int(ode_stages))):
             try:
+                # ★ 预算必须**传进去**，不能只在返回后检查（见 transient 的 budget_s
+                #   说明：一次永不返回的积分会把下面那道 `_t_begin` 闸整个绕过去）。
+                #   留 0.5 s 地板，否则最后一级可能一上来就被判超时。
+                _left = max(0.5, float(ode_budget_s) - (_time.time() - _t_begin))
                 tr = transient(mech, en, cur, (0.0, t_stage),
                                protocol=Constant(**state), driver=driver,
                                p_gas=p_gas, c_liq=c_liq, n_eval=3,
                                method="BDF", rtol=1e-9, atol=1e-16,
-                               strict_energy=False)
+                               strict_energy=False, budget_s=_left)
             except Exception as _exc:
                 used.append("ode(第%d级积分失败:%s ⇒ 用上一级初值)"
                             % (stage + 1, str(_exc).splitlines()[0][:36]))
@@ -1150,7 +1199,7 @@ def steady_state(mech: Mechanism, en: Energetics, state: Dict = None,
                 "★ 判定 double 精度不足，但没装 mpmath ⇒ **仍返回 double 结果**。"
                 "原因：" + "；".join(why) + "  装 mpmath 可自动升级。")
         elif need:
-            Ga_in, dG_in, A_pre = _hp_inputs(cr)
+            Ga_in, dG_in, A_pre = _hp_inputs(cr, rc)
             hr = _hp.steady_state_hp(
                 mech, Ga_in, dG_in, T_K, p_gas=p_gas, c_liq=c_liq, A_pre=A_pre,
                 prefactor=cr.prefactor, dps=dps, theta_guess=theta,

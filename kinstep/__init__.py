@@ -18,4 +18,5 @@ from . import drivers                      # noqa: F401  导入即注册所有 d
 from .driver import (available_drivers, make_driver, param_owner_table,   # noqa: F401
                      Driver, DriverStack, register_driver)
 
-__version__ = "0.1.0.dev"
+#: 版本号只在这里写一处，pyproject.toml 从这里读（dynamic version）
+__version__ = "0.2.0.dev0"

@@ -51,7 +51,9 @@ SOURCE_LEVELS = (
 UNTRUSTED_FOR_ENERGY = {"llm_suggested", "guess", "REQUIRED"}
 
 #: 哪些参数算"能量类"（拦截只针对它们；beta_ct=0.5 这种有公认默认值的放行）
-ENERGY_KEYS = {"Ga_fwd", "Ga_rev", "dG_rxn", "Ea", "G0", "H0", "desc_energy"}
+#: 熵也在内：猜一个 ΔS‡ 和猜一个 Ga 一样，会让指前因子差几个数量级而曲线照样好看
+ENERGY_KEYS = {"Ga_fwd", "Ga_rev", "dG_rxn", "Ea", "G0", "H0", "desc_energy",
+               "Ha_fwd", "Sa_fwd", "dH_rxn", "dS_rxn"}
 
 
 class UnverifiedDataError(RuntimeError):

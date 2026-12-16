@@ -1,0 +1,44 @@
+# Changelog
+
+All notable changes to KinSTEP are recorded here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow
+[Semantic Versioning](https://semver.org/).
+
+## [Unreleased]
+
+### Fixed
+
+- **High-precision solver ignored driver corrections.** When `steady_state` escalated to the
+  arbitrary-precision backend (`precision="high"`, or `"auto"` when double precision was judged
+  insufficient), it received the uncorrected energies, so the electrode potential (and any other
+  driver correction) was silently dropped. The escalated result was the solution at `U = 0`.
+  Example: two-step HER at `U = -0.20 V` gave `j = -1.86e3 A m^-2` instead of `-9.29e4 A m^-2`.
+  In the HER map of the paper's Fig. 4b, 321 of the 1728 points (pH >= 6.8, low current) were
+  affected; the qualitative conclusion is unchanged, the Tafel-slope statistics change. Steps whose
+  rate constant is not of the form `A exp(-Ga/kT)` with the common prefactor (`given`, `collision`,
+  per-step `A_pre`) are now also passed to the backend as equivalent barriers. Covered by T18 (6).
+- `transient()` gained a wall-clock budget (`budget_s`) checked inside the right-hand side, so an
+  integration that never returns in a stiff corner now degrades to the next solver stage instead of
+  hanging.
+
+### Added
+
+- **Enthalpy and entropy inputs.** `Ha_fwd` + `Sa_fwd` may replace `Ga_fwd`, and `dH_rxn` + `dS_rxn`
+  may replace `dG_rxn` (eV and eV/K), so that `G(T) = H - T*S` is evaluated at every temperature.
+  Needed for temperature-dependent kinetics (apparent activation energy, prefactor, activation
+  entropy). Accepted in Python and in `.kinstep.toml`; DRC and the high-precision backend carry the
+  entropy through; entropies are energy-type inputs for the provenance gate. With zero entropy the
+  results are bit-identical to the free-energy inputs. Covered by T18.
+- **Faradaic admittance spectrum.** `analyze.faradaic_admittance()` linearises the steady state and
+  returns `Y_F(omega)`, its low- and high-frequency limits and the coverage relaxation times, for
+  direct comparison with AC voltammetry and impedance data. Validated against re-solved steady-state
+  `dj/dU` and against a time-domain small-sine simulation with the transient solver. Covered by T19.
+
+### Changed
+
+- `rate_constants()` now runs through the same compiled path as the solver (`compile_rates` +
+  `apply_state`) instead of a separate copy of the same arithmetic.
+
+## [0.1.0] - 2026-10-24
+
+Initial public release. Archived as DOI [10.5281/zenodo.23613004](https://doi.org/10.5281/zenodo.23613004).

@@ -59,8 +59,8 @@ else
     no "  语法/转义问题：$(echo "$sweep" | head -3 | tr '\n' ' ')"
 fi
 echo
-echo "══ ② 数值回归（15 套，对真值逐数字）══"
-for t in t3b_prefix t4_test t5_koper_cv t6_steady t7_catkinas_401 t8_drc t9_scan t10_thermo t11_highprec t12_photo t13_sono t9b_flow t14_templates t15_nl t16_i18n t17_field; do
+echo "══ ② 数值回归（对真值逐数字）══"
+for t in t3b_prefix t4_test t5_koper_cv t6_steady t7_catkinas_401 t8_drc t9_scan t10_thermo t11_highprec t12_photo t13_sono t9b_flow t14_templates t15_nl t16_i18n t17_field t18_entropy t19_admittance; do
     log="$TMP/$t.log"
     # ★ 只看 exit code 不够：测试脚本会打印 ❌ 但照样 exit 0（静默失败）。
     #   实测教训：T5 的右端相对差从 2.4e-15 退化到 2.6e-06，exit code 全程是 0。
@@ -186,7 +186,9 @@ dchk paper/manuscript.md "median 46.5 mV dec"
 dchk paper/manuscript.md "49.2% of those points"
 dchk paper/manuscript.md "spans 0.5000 to 0.9999"
 dchk paper/manuscript.md "4992 solutions in total"
-# 断言总数也不能漂：加了测试就得回去改 SI 和正文里的这几句话
+# 断言总数也不能漂：加了测试就得回去改 SI 和正文里的这几句话。
+# ⚠ 论文描述的是 tag v0.1.0（版本 DOI 10.5281/zenodo.23613004）：v0.1.0 之后新加的
+#   测试不改论文里的这几个数；论文改投新版本时（如返修）再按那个版本统一更新。
 dchk paper/SI.md "82 assertions in total"
 dchk paper/manuscript.md "82 assertions"
 # ★ 三档配置的数字必须跟着代码走。

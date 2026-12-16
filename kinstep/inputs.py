@@ -46,6 +46,9 @@ dG_rxn = 0.397301
 # …（每步一个 [[steps]]）
 ```
 
+要和变温实验对照时，自由能换成焓 + 熵（eV、eV/K，各自成对）：
+`Ha_fwd`/`Sa_fwd` 代替 `Ga_fwd`，`dH_rxn`/`dS_rxn` 代替 `dG_rxn`。
+
 要扫描就再加（两种给法二选一：逐步能量 **或** scaling+BEP）
 ```toml
 [scan]
@@ -182,12 +185,16 @@ def load(path: str) -> Spec:
             mode = spec.pop("mode", "tst")
             d = dict(mode=mode)
             for k in ("Ga_fwd", "dG_rxn", "A_pre", "kf0", "kr0",
-                      "mass_amu", "sticking", "A_site_m2"):
+                      "mass_amu", "sticking", "A_site_m2",
+                      "Ha_fwd", "Sa_fwd", "dH_rxn", "dS_rxn"):
                 if k in spec:
                     d[k] = Val(float(spec.pop(k)), src)
             if spec:
                 raise InputError("第 %d 个 [[steps]] 里有认不得的键：%s" % (i + 1, list(spec)))
-            tab[i + 1] = StepEnergy(**d)
+            try:
+                tab[i + 1] = StepEnergy(**d)
+            except ValueError as e:              # RateModelError：互斥、成对等
+                raise InputError("第 %d 个 [[steps]]：%s" % (i + 1, e)) from None
         en = Energetics(m, tab)
     if scal:
         sb = raw.get("scan", {})
