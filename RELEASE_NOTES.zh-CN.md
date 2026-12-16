@@ -122,20 +122,18 @@ README.md                安装与使用说明
 EXAMPLES.md              六个案例逐个讲解（数字都来自可跑的脚本）
 ATTRIBUTION.md           借鉴了什么、必须引用谁
 RELEASE_NOTES.md         本文件
-pyproject.toml           GPL-3.0-or-later；核心依赖只有 numpy + scipy
+pyproject.toml           GPL-3.0-or-later；必需依赖是 numpy、scipy、mpmath
 MANIFEST.in              ★ prune 真值 —— 把第二节说的东西排除在分发之外
-run_all_tests.sh         82 项断言
+run_all_tests.sh         回归测试集
 kinstep/                 包本体 18 个模块 ≈ 6900 行
 tests/                   14 套数值回归 ≈ 2200 行；_root.py / refdata.py 负责路径可移植
 examples/                6 个可直接跑的案例（ex1…ex6）
 notes/DEVLOG.md          逐条的坑：现象 → 根因 → 修复 → 防复发
 paper/
-  manuscript.md          手稿正文
   SI.md                  Supplementary Information
   make_figures.py        Fig.1 / 2 / 3 / S1
   make_fig4_maps.py      Fig.4（四模态二维彩图；--replot 从 npz 重绘）
   make_fig5_cli.py       Fig.5（命令行界面；每次真跑命令，不存死文本）
-  build_docx.py          markdown → Word
   figures/               全部插图（*.pdf 随分发，*.png 不随）
   SI/                    可作图原始数据 *.dat / *.npz + fig5 完整会话
 ```
@@ -146,7 +144,7 @@ paper/
 > 文件**内容**仍是中文注释，那不受影响——出问题的只有文件名编码。
 
 `paper/` 里收的是**出图脚本、SI 的可作图原始数据（`*.dat`/`*.npz`）和矢量图（`*.pdf`）**；
-`.docx` 手稿与 `.png` 位图不收——手稿走期刊，位图由脚本可重出。
+手稿不放进仓库，直接投期刊；`.png` 位图也不收，由脚本可重出。
 
 **不在存档里**：`真值/`（第二节）、`notes/FAILED_*.log`、`__pycache__`、`paper/*.docx`、`paper/figures/*.png`。
 

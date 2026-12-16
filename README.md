@@ -179,7 +179,7 @@ end that returned `Ga_fwd=0.42`, all that survived was `template_key`, `question
   flow reactor).
 - [`ATTRIBUTION.md`](ATTRIBUTION.md) — which published methods are used, and the avoidance clauses.
 - [`RELEASE_NOTES.md`](RELEASE_NOTES.md) — what is and is not redistributed, and why.
-- `paper/` — the manuscript sources, the figure scripts and the raw data behind every figure.
+- `paper/` — the Supplementary Information, the figure scripts and the raw data behind every figure.
 
 ## 6. Citing
 
@@ -211,9 +211,9 @@ The policy on third-party material is in [`RELEASE_NOTES.md`](RELEASE_NOTES.md):
 - The upstream CatMAP clone is GPLv3 and could legally be included, but **not one byte** of this
   suite's reference values comes from it, so it is left out to avoid any suggestion that KinSTEP is
   derived from it.
-- The suite contains 91 assertions, all of which run on a clean download. Measured: with the
-  optional plotting extra installed, **91 passed / 0 failed**; on a fresh install with only the
-  required dependencies (numpy, scipy, mpmath), **90 passed / 1 skipped**, the skip being the one
+- The suite contains 79 assertions, all of which run on a clean download. Measured: with the
+  optional plotting extra installed, **79 passed / 0 failed**; on a fresh install with only the
+  required dependencies (numpy, scipy, mpmath), **78 passed / 1 skipped**, the skip being the one
   figure export that needs `matplotlib`.
 - **The interface is bilingual.** `KINSTEP_LANG=en` switches all output to English (the default is
   Chinese), and one regression scans every command in English mode and asserts that **no Chinese

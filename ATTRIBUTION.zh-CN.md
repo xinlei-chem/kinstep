@@ -26,7 +26,7 @@ Reaction Networks and for Solving Microkinetics in Heterogeneous Catalysis."
 （CATKINAS 的求解核心）。
 
 > 2026-10-23 更正：先前本条写作「Chen, J.; Wang, H.; Hu, P. 等」，**漏了第二作者 Mao, Y.**，
-> 且标题是凭印象转述的。已按 Crossref 逐字段核对改正。论文 `paper/manuscript.md` 的 [16] 同步改正。
+> 且标题是凭印象转述的。已按 Crossref 逐字段核对改正。论文里对应的参考文献同步改正。
 > 教训：引文一律过 Crossref API 核，不靠记忆写。
 
 **我是怎么知道的**：读 `工具/小程序1/Examples/result_single/log1` 时，

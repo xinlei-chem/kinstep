@@ -173,7 +173,7 @@ done
 cd "$TMP"
 
 echo
-echo "══ ④c 文档里引用的关键数字不能漂（README / EXAMPLES.md）══"
+echo "══ ④c 文档里引用的关键数字不能漂（README / EXAMPLES.md / SI）══"
 dchk(){ grep -qF "$2" "$ROOT/$1" && ok "  $1 含「$2」" || no "  $1 缺「$2」"; }
 dchk README.md "2.4e-15"
 dchk README.md "1.4e-10"
@@ -181,30 +181,13 @@ dchk README.md "2.2e-16"
 dchk EXAMPLES.md "118.3 mV/dec"
 dchk EXAMPLES.md "1.394e+23"
 dchk EXAMPLES.md "1.793e-27"
-# ★ 论文里的数字同样不能漂：代码一改、论文就该跟着改，不能只改一头
-dchk paper/manuscript.md "2.44\\times10^{-15}"
-dchk paper/manuscript.md "1.41\\times10^{-10}"
-dchk paper/manuscript.md "2.71\\times10^{-10}"
-dchk paper/manuscript.md "3.59\\times10^{-11}"
-dchk paper/manuscript.md "1.39\\times10^{23}"
-dchk paper/manuscript.md "118.3"
+# ★ SI 里的数字同样不能漂：代码一改、SI 就该跟着改，不能只改一头。
+#   手稿不放进仓库（直接投期刊），这里只钉随仓库发布的 SI。
 dchk paper/SI.md "4.801095"
-# ★ Fig.4 的四个口径数：今天就因为"三列均值"与"全局极值"混用，在报告里写错过两个数。
-#   把它们钉在正文里 —— 重绘 Fig.4 若得出别的数，这里先红。
-dchk paper/manuscript.md "median 46.5 mV dec"
-dchk paper/manuscript.md "49.2% of those points"
-dchk paper/manuscript.md "spans 0.5000 to 0.9999"
-dchk paper/manuscript.md "4992 solutions in total"
-# 断言总数也不能漂：加了测试就得回去改 SI 和正文里的这几句话。
-# ⚠ 论文描述的是 tag v0.1.0（版本 DOI 10.5281/zenodo.23613004）：v0.1.0 之后新加的
-#   测试不改论文里的这几个数；论文改投新版本时（如返修）再按那个版本统一更新。
+# 断言总数也不能漂：加了测试就得回去改 SI 里的这几句话。
+# ⚠ paper/SI.md 描述的是 tag v0.1.0（版本 DOI 10.5281/zenodo.23613004）：v0.1.0 之后新加的
+#   测试不改 SI 里的这几个数；SI 换成新版本时再按那个版本统一更新。
 dchk paper/SI.md "82 assertions in total"
-dchk paper/manuscript.md "82 assertions"
-# ★ 三档配置的数字必须跟着代码走。
-#   （2026-10-23 为 Fig.4 的四个口径数加了 4 项 ⇒ 76/62/61 → 80/66/65。
-#     2026-10-24 参考值随包分发 + 新增 T17 场效应 ⇒ 不再有"第三方档"，
-#     三档变成 81 / 81 / 76（最后一档的 5 项跳过全部是可选件缺失）。）
-dchk paper/manuscript.md "77 of the 82 pass"
 dchk paper/SI.md  "82 passed / 0 failed / 0 skipped"
 dchk paper/SI.md  "77 passed / 0 failed / 5 skipped"
 

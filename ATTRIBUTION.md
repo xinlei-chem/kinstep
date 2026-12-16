@@ -29,7 +29,7 @@ Reaction Networks and for Solving Microkinetics in Heterogeneous Catalysis." *AC
 
 > Correction, 2026-10-23: this entry previously read "Chen, J.; Wang, H.; Hu, P. et al.", which
 > **omitted the second author, Mao, Y.**, and paraphrased the title from memory. It has been checked
-> field by field against Crossref and corrected, as has reference [16] of `paper/manuscript.md`.
+> field by field against Crossref and corrected, as has the corresponding reference in the paper.
 > Lesson: verify every citation against the Crossref API rather than writing it from memory.
 
 **How we learned of it:** reading `Examples/result_single/log1` of CATKINAS, where the

@@ -11,7 +11,7 @@ __pycache__/
 *.py[cod]
 
 # ── 论文的二进制成品 ──
-# docx/pdf 投稿成品与 PNG 位图不入库（由 build_docx.py / make_figures.py 可重出）。
+# docx/pdf 投稿成品与 PNG 位图不入库（位图由 make_figures.py 可重出）。
 # 但 paper/figures/*.pdf 是矢量图成品，**故意入库**：共 436 KB，
 # 审稿人和用户 clone 下来就能直接看图，不必装 matplotlib 重跑。
 paper/*.docx
