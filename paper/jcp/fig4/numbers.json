@@ -16,18 +16,18 @@
   "abs_j_max": 4555261.943351118,
   "tafel_defined_below_400": 1728,
   "tafel_at_or_above_400": 0,
-  "tafel_median": 107.66116866503339,
-  "tafel_q1": 47.14199582109252,
+  "tafel_median": 107.40024491887272,
+  "tafel_q1": 46.670756991907496,
   "tafel_q3": 118.06521894844136,
-  "band_25_45_percent": 23.61111111111111,
-  "band_100_140_percent": 56.48148148148148,
+  "band_25_45_percent": 23.84259259259259,
+  "band_100_140_percent": 56.192129629629626,
   "thetaH_min": 3.772856339182047e-07,
-  "thetaH_max": 0.9999996281287085,
+  "thetaH_max": 0.9999996235450708,
   "drc_conditions": 108,
   "rate_controlling_counts": {
    "Volmer": 1,
-   "Heyrovsky": 105,
-   "Tafel": 2
+   "Heyrovsky": 104,
+   "Tafel": 3
   },
   "drc_sum_max_deviation": 2.6506556807026627e-05,
   "rate_controlling_by_dG_H": [
@@ -41,7 +41,7 @@
      "Heyrovsky",
      "Heyrovsky",
      "Heyrovsky",
-     "Heyrovsky",
+     "Tafel",
      "Tafel"
     ]
    },
@@ -200,10 +200,28 @@
     ]
    }
   ],
-  "dG_H_columns_with_negative_reverse_Tafel_barrier": [
-   -0.4,
-   -0.3829787234042553
-  ]
+  "barriers": {
+   "rule": "forward barrier = max(Ea, dG, 0) for every step",
+   "Ea_eV": [
+    0.45,
+    0.6,
+    0.75
+   ],
+   "dG_H_columns_raised": [
+    {
+     "dG_H": -0.4,
+     "steps": [
+      "Tafel"
+     ]
+    },
+    {
+     "dG_H": -0.3829787234042553,
+     "steps": [
+      "Tafel"
+     ]
+    }
+   ]
+  }
  },
  "c": {
   "converged": 768,
@@ -220,7 +238,7 @@
  },
  "env": {
   "kinstep": "0.2.0",
-  "git_head": "8676c0d",
+  "git_head": "db0c7b0",
   "kinstep_dirty": false,
   "cpu": "AMD Ryzen 7 2700X Eight-Core Processor",
   "python": "3.12.3",

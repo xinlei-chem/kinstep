@@ -23,7 +23,8 @@ import time
 import warnings
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from _common import HER_DG_H, HER_GA, HER_GAMMA, HER_P_H2, HER_T, HER_TEXT, env, her_dg, u_she   # noqa: E402
+from _common import (HER_DG_H, HER_EA, HER_GAMMA, HER_P_H2, HER_T, HER_TEXT, env, her_dg, her_ga,   # noqa: E402
+                     u_she)
 
 import numpy as np                                               # noqa: E402
 
@@ -99,7 +100,7 @@ def her_lines(outer, US, setup, drc_every):
     bad = []
     for k, v in enumerate(outer):
         dGH, pH = setup(v)
-        en = energetics_from_arrays(mech, np.array(HER_GA), np.array(her_dg(dGH)))
+        en = energetics_from_arrays(mech, np.array(her_ga(dGH)), np.array(her_dg(dGH)))
         kw = dict(p_gas={"H2": HER_P_H2}, c_liq={"H+": 10.0 ** (-pH)})
         guess = None
         for i, U in enumerate(US):
@@ -256,9 +257,11 @@ def numbers_b(b):
         col = [STEPS[int(np.argmax(X[j, i]))] for j in range(0, len(b["U"]), DRC_STRIDE) if np.all(np.isfinite(X[j, i]))]
         zones.append(dict(dG_H=float(b["dGH"][i]), steps_from_most_cathodic=col))
     out["rate_controlling_by_dG_H"] = zones
-    # 能垒固定、Tafel 步反应自由能 −2ΔG_H* 随轴变：ΔG_H* < −(0.75/2) eV 时 Tafel 步的逆向能垒为负
-    neg = b["dGH"] < -HER_GA[2] / 2.0
-    out["dG_H_columns_with_negative_reverse_Tafel_barrier"] = [float(v) for v in b["dGH"][neg]]
+    # 本征能垒 Ea 低于反应自由能的列：这些列的能垒已按 max(Ea, ΔG, 0) 抬高（见 _common.her_ga）
+    raised = [dict(dG_H=float(v), steps=[STEPS[s] for s in range(3) if her_ga(v)[s] != HER_EA[s]])
+              for v in b["dGH"] if her_ga(v) != tuple(HER_EA)]
+    out["barriers"] = dict(rule="forward barrier = max(Ea, dG, 0) for every step", Ea_eV=list(HER_EA),
+                           dG_H_columns_raised=raised)
     return out
 
 

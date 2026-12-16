@@ -30,7 +30,7 @@ HER_TEXT = ("H+ + e- + * <-> H*            {beta_ct: 0.5}\n"
             "H* + H+ + e- <-> H2 + *       {beta_ct: 0.5}\n"
             "2H* <-> H2 + 2*\n")
 HER_DG_H = -0.10
-HER_GA = (0.45, 0.60, 0.75)                                 # 正向活化自由能（eV），0 V vs SHE，不随 ΔG_H* 变
+HER_EA = (0.45, 0.60, 0.75)                                 # 本征正向活化自由能（eV），0 V vs SHE，不随 ΔG_H* 变
 
 
 def her_dg(dG_H):
@@ -38,7 +38,15 @@ def her_dg(dG_H):
     return (dG_H, -dG_H, -2.0 * dG_H)
 
 
-HER_DG = her_dg(HER_DG_H)
+def her_ga(dG_H):
+    """三步实际用的正向能垒：max(Ea, ΔG, 0)，保证正、逆向能垒都不为负（CatMAP 等程序的通用约定）。
+    KinSTEP 本身不截断能垒，只在逆向能垒为负时给出警告，所以在这里截。
+    约束按 0 V vs SHE 的能量施加；FIG. 3(a)、4(b) 都在 pH 0 的阴极侧（U ≤ 0 V vs RHE = SHE），
+    电位使两个电化学步的 Ga − ΔG 只增不减，Ga 也保持为正，所以各工况下同样满足。"""
+    return tuple(max(ea, dg, 0.0) for ea, dg in zip(HER_EA, her_dg(dG_H)))
+
+
+HER_DG, HER_GA = her_dg(HER_DG_H), her_ga(HER_DG_H)
 HER_T, HER_P_H2, HER_GAMMA = 298.15, 1.0, 2.2e-5          # K、bar、位点面密度 mol m⁻²
 
 
