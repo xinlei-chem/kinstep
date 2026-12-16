@@ -45,9 +45,11 @@ double 下它是 ~1e-16，于是 1−z ≈ 1e-30 时有效数字一位不剩。
   —— 这样 double 与高精度两条路**算的是同一个方程组**，可以逐数字互校（本模块有测试）。
 
 ★ mpmath 是**可选依赖**
-本包核心只要 numpy + scipy。没装 mpmath 时 `available()` 返回 False，
-`steady_state(..., precision="auto")` 会退回 double 并**明确告知哪些步精度不足**，
-而不是静默给出坏数。
+本包核心只要 numpy + scipy。没装 mpmath 时 `available()` 返回 False；
+一旦需要高精度（`precision="high"`，或 `"auto"` 判定 double 不够），
+`steady_state` 抛 `HighPrecisionUnavailable`，**不退回 double**：
+double 在这些点上给的净速率本来就不可信，交出去等于静默给坏数。
+只要 double 的用户显式写 `precision="double"`，那条路不碰 mpmath。
 """
 from __future__ import annotations
 
@@ -56,14 +58,20 @@ from typing import Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
+from .i18n import t as _t
 from .mech import Mechanism
 from .rates import _side_matrices
 
 _MP = None
 
 
+class HighPrecisionUnavailable(ImportError):
+    """需要高精度但没装 mpmath。属于环境问题，不是某个工况点的数值失败，
+    所以扫描不把它当成"该点没收敛"吞掉，而是整个停下。"""
+
+
 def available() -> bool:
-    """mpmath 在不在。**不在也能跑**，只是没有高精度这一级。"""
+    """mpmath 在不在。不在时只要 double 的路照常能跑。"""
     global _MP
     if _MP is None:
         try:
@@ -74,13 +82,25 @@ def available() -> bool:
     return _MP is not False
 
 
+def require(why: str = "") -> None:
+    """需要高精度时调用：没装 mpmath 就抛 `HighPrecisionUnavailable`，写明要装什么。"""
+    if available():
+        return
+    raise HighPrecisionUnavailable(_t(
+        "需要高精度求解（%s），但没装 mpmath。\n"
+        "  装：pip install mpmath   或   pip install 'kinstep[highprec]'（纯 Python，无编译依赖）\n"
+        "  确实只要双精度结果的话，显式写 precision='double'，"
+        "并读 SteadyResult.precision_table() 了解哪些步的净速率不可信。",
+        "arbitrary precision is required (%s) but mpmath is not installed.\n"
+        "  Install it: pip install mpmath   or   pip install 'kinstep[highprec]' "
+        "(pure Python, nothing to compile)\n"
+        "  If a double-precision result is really what you want, pass precision='double' "
+        "explicitly and read SteadyResult.precision_table() to see which net rates are "
+        "unreliable.") % (why or "precision='high'"))
+
+
 def _mp():
-    if not available():
-        raise RuntimeError(
-            "高精度后端需要 mpmath，但没装。\n"
-            "  装： pip install mpmath   （纯 Python，无编译依赖）\n"
-            "  或： 用 precision='double'，并读 SteadyResult.precision_table() "
-            "了解哪些步的净速率精度不足。")
+    require()
     return _MP
 
 
@@ -428,13 +448,16 @@ def needs_high_precision(res, omz_floor: float = 1e-10,
     for i, z in enumerate(np.asarray(res.zrev, float)):
         omz = 1.0 - z
         if omz <= 0.0:
-            why.append("第%d步 1−z 下溢为 0" % (i + 1))
+            why.append(_t("第%d步 1−z 下溢为 0", "step %d: 1-z underflows to 0") % (i + 1))
         elif omz < omz_floor:
-            why.append("第%d步 1−z = %.2e < %.0e（净速率相对精度仅 %.1e）"
+            why.append(_t("第%d步 1−z = %.2e < %.0e（净速率相对精度仅 %.1e）",
+                          "step %d: 1-z = %.2e < %.0e (net-rate relative precision only %.1e)")
                        % (i + 1, omz, omz_floor, 1e-16 / omz))
     fx = float(getattr(res, "flux_fix", 0.0))
     if fx > flux_floor:
-        why.append("通量投影改动 %.2e > %.0e（原始解通量严重不自洽）" % (fx, flux_floor))
+        why.append(_t("通量投影改动 %.2e > %.0e（原始解通量严重不自洽）",
+                      "flux projection moved the rates by %.2e > %.0e "
+                      "(raw fluxes badly inconsistent)") % (fx, flux_floor))
     # ★ T9b 收尾加的第三条：**气相物料平衡的相消**也会把残差卡住。
     #   实测高温低压角：表面残差 1e-15、位点守恒 0，而**气相 2e-11 ~ 3e-11** ——
     #   `prod + k_flow·(p_in − p) = 0` 两项相消，double 下就是降不到 1e-11。
@@ -447,5 +470,7 @@ def needs_high_precision(res, omz_floor: float = 1e-10,
     if ff is not None and len(ff) > 0:
         fmax = float(np.max(np.abs(ff)))
         if fmax > 1e-11:
-            why.append("完整残差 %.2e > 1e-11（多半是气相物料平衡的相消）" % fmax)
+            why.append(_t("完整残差 %.2e > 1e-11（多半是气相物料平衡的相消）",
+                          "full residual %.2e > 1e-11 (usually cancellation in the "
+                          "gas-phase balance)") % fmax)
     return bool(why), why

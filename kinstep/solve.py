@@ -885,9 +885,10 @@ def steady_state(mech: Mechanism, en: Energetics, state: Dict = None,
     precision : 求解阶梯的**第三级**（T11 加）
         'double' —— 只用双精度（默认，最快）
         'auto'   —— 先 double，再用 `hp.needs_high_precision()` 判断；
-                    判定不足且装了 mpmath ⇒ **自动升到高精度重解**；
-                    没装 mpmath ⇒ 退回 double 并在 notes 里**明确说哪些步不可信**
+                    判定不足 ⇒ **自动升到高精度重解**
         'high'   —— 直接高精度
+        后两种在需要高精度而没装 mpmath 时抛 `hp.HighPrecisionUnavailable`，
+        不退回 double（那些点上 double 的净速率不可信）。
     dps : 高精度的十进制位数。实测（T11 ④）：dps=20 完全不够（点 400 上误差 2.9e+04、
           连符号都错），dps=30 起结果平台化；默认 50 留足余量。
 
@@ -1187,18 +1188,16 @@ def steady_state(mech: Mechanism, en: Energetics, state: Dict = None,
     # ── 第三级：高精度（T11）────────────────────────────────────────────
     if precision in ("auto", "high"):
         from . import hp as _hp
-        need, why = (True, ["precision='high'，直接走高精度"]) if precision == "high" \
+        need, why = (True, [_t("precision='high'，直接走高精度", "precision='high' requested")]) \
+            if precision == "high" \
             else _hp.needs_high_precision(res, **(
                 {} if omz_floor is None else dict(omz_floor=omz_floor)))
         # ★ 2026-10-23（T9b 收尾）：高精度后端**现在支持流动反应器**了。
         #   在此之前它的方程组里没有气相未知数，若放它跑会**静默地解一个不含流动的问题**
         #   —— 表面上「升级成功、精度更高」，实则换了题。当时的做法是明确拒绝；
         #   现在 hp 的未知数排列与本函数完全同构，可以放心升级。
-        if need and not _hp.available():
-            res.notes.append(
-                "★ 判定 double 精度不足，但没装 mpmath ⇒ **仍返回 double 结果**。"
-                "原因：" + "；".join(why) + "  装 mpmath 可自动升级。")
-        elif need:
+        if need:
+            _hp.require("; ".join(why))
             Ga_in, dG_in, A_pre = _hp_inputs(cr, rc)
             hr = _hp.steady_state_hp(
                 mech, Ga_in, dG_in, T_K, p_gas=p_gas, c_liq=c_liq, A_pre=A_pre,

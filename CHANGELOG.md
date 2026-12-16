@@ -20,6 +20,12 @@ All notable changes to KinSTEP are recorded here. The format follows
 - `transient()` gained a wall-clock budget (`budget_s`) checked inside the right-hand side, so an
   integration that never returns in a stiff corner now degrades to the next solver stage instead of
   hanging.
+- **Missing `mpmath` no longer falls back silently to double precision.** When arbitrary precision is
+  needed (`precision="high"`, or `"auto"` when double precision is judged insufficient) and `mpmath`
+  is not installed, `steady_state` raises `kinstep.hp.HighPrecisionUnavailable`, whose message names
+  the package to install; a scan stops instead of recording the point as unconverged. Pass
+  `precision="double"` to obtain a double-precision result explicitly. Covered by T20, which blocks
+  `mpmath` to simulate its absence.
 
 ### Added
 

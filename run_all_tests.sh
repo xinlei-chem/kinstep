@@ -60,7 +60,7 @@ else
 fi
 echo
 echo "══ ② 数值回归（对真值逐数字）══"
-for t in t3b_prefix t4_test t5_koper_cv t6_steady t7_catkinas_401 t8_drc t9_scan t10_thermo t11_highprec t12_photo t13_sono t9b_flow t14_templates t15_nl t16_i18n t17_field t18_entropy t19_admittance; do
+for t in t3b_prefix t4_test t5_koper_cv t6_steady t7_catkinas_401 t8_drc t9_scan t10_thermo t11_highprec t12_photo t13_sono t9b_flow t14_templates t15_nl t16_i18n t17_field t18_entropy t19_admittance t20_no_mpmath; do
     log="$TMP/$t.log"
     # ★ 只看 exit code 不够：测试脚本会打印 ❌ 但照样 exit 0（静默失败）。
     #   实测教训：T5 的右端相对差从 2.4e-15 退化到 2.6e-06，exit code 全程是 0。
@@ -131,15 +131,32 @@ cd "$TMP"
 "$KS" check a.kinstep.toml >/dev/null 2>&1 && ok "kinstep check（单点）" || no "kinstep check（单点）"
 "$KS" check b.kinstep.toml >/dev/null 2>&1 && ok "kinstep check（扫描）" || no "kinstep check（扫描）"
 "$KS" explain a.kinstep.toml >/dev/null 2>&1 && ok "kinstep explain" || no "kinstep explain"
-timeout 180 "$KS" run a.kinstep.toml --drc >"$TMP/run1.log" 2>&1 && ok "kinstep run --drc" || no "kinstep run --drc"
-grep -q "求和规则 ΣX_B = 1.0000" "$TMP/run1.log" && ok "  run 的 DRC 求和规则 = 1" || no "  run 的 DRC 求和规则"
-timeout 180 "$KS" run b.kinstep.toml >"$TMP/run2.log" 2>&1 && ok "kinstep run（401 点扫描）" || no "kinstep run（扫描）"
-grep -q "收敛 401/401" "$TMP/run2.log" && ok "  扫描 401/401 全收敛" || no "  扫描收敛率"
-[ -s b.kinstep_out/scan.dat ] && ok "  导出原始数据 scan.dat" || no "  scan.dat"
+# 没装 mpmath 时，需要高精度的算例会抛 HighPrecisionUnavailable（不再悄悄退回 double）。
+# 那是可选件缺失 ⇒ 记跳过；只认这个异常名，别的失败照样报红。
+needs_mp(){ ! "$PY" -c "import mpmath" >/dev/null 2>&1 && grep -q "HighPrecisionUnavailable" "$1"; }
+if timeout 180 "$KS" run a.kinstep.toml --drc >"$TMP/run1.log" 2>&1; then
+    ok "kinstep run --drc"
+    grep -q "求和规则 ΣX_B = 1.0000" "$TMP/run1.log" && ok "  run 的 DRC 求和规则 = 1" || no "  run 的 DRC 求和规则"
+elif needs_mp "$TMP/run1.log"; then
+    sk "kinstep run --drc" "需要高精度，mpmath 未装（可选件）"
+else
+    no "kinstep run --drc"
+fi
+if timeout 180 "$KS" run b.kinstep.toml >"$TMP/run2.log" 2>&1; then
+    ok "kinstep run（401 点扫描）"
+    grep -q "收敛 401/401" "$TMP/run2.log" && ok "  扫描 401/401 全收敛" || no "  扫描收敛率"
+    [ -s b.kinstep_out/scan.dat ] && ok "  导出原始数据 scan.dat" || no "  scan.dat"
+elif needs_mp "$TMP/run2.log"; then
+    sk "kinstep run（401 点扫描）" "需要高精度，mpmath 未装（可选件）"
+else
+    no "kinstep run（扫描）"
+fi
 # matplotlib 是**可选**件（pyproject 的 plot extra）；没装就不出图，这是设计如此，
 # 不是缺陷。所以这里按"有没有装"分流——缺可选件而报红是误报。
 # 实测：干净 sdist 装进新 venv、只有 numpy+scipy 时，原来这一项会红。
-if "$PY" -c "import matplotlib" >/dev/null 2>&1; then
+if needs_mp "$TMP/run2.log"; then
+    :                                   # 扫描本身已记跳过，没有图可查
+elif "$PY" -c "import matplotlib" >/dev/null 2>&1; then
     [ -s b.kinstep_out/volcano.png ] && ok "  出图 volcano.png" || no "  volcano.png"
 else
     sk "  出图 volcano.png" "未装可选件 matplotlib"
@@ -157,6 +174,8 @@ for c in "$ROOT"/examples/ex*.py; do
         else
             ok "$nm" "$(grep -oE '[0-9]\.[0-9]+e[-+][0-9]+' "$TMP/$nm.log" | tail -1)"
         fi
+    elif needs_mp "$TMP/$nm.log"; then
+        sk "$nm" "需要高精度，mpmath 未装（可选件）"
     else
         no "$nm" "exit=$rc 见 $TMP/$nm.log"; cp "$TMP/$nm.log" "$ROOT/notes/FAILED_$nm.log"
     fi

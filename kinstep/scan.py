@@ -46,6 +46,7 @@ import numpy as np
 
 from .analyze import energetics_from_arrays
 from .driver import DriverStack
+from .hp import HighPrecisionUnavailable
 from .mech import Mechanism
 from .scaling import ScalingModel
 from .solve import SteadyResult, steady_state
@@ -140,6 +141,8 @@ def _solve_one(mech, sc, desc, state, driver, p_gas, c_liq, guess, tol,
                              ode_stages=4, ode_budget_s=6.0, **kw)
             if r.converged:
                 return r
+        except HighPrecisionUnavailable:
+            raise                # 环境缺 mpmath：整个扫描停下，不记成该点不收敛
         except Exception:
             pass
     return None
