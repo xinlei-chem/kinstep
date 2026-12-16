@@ -9,7 +9,7 @@ include ATTRIBUTION.md
 include RELEASE_NOTES.md
 include CHANGELOG.md
 include EXAMPLES.md
-# 中文版同收：正文是英文（CPC 的读者），中文版便于原作者维护，两者内容一一对应。
+# 中文版同收：正文是英文（面向国际读者），中文版便于原作者维护，两者内容一一对应。
 include README.zh-CN.md
 include ATTRIBUTION.zh-CN.md
 include RELEASE_NOTES.zh-CN.md
@@ -25,6 +25,9 @@ recursive-include examples *.py
 # 论文材料：出图脚本 + 可作图原始数据 + 矢量图。
 # 不收 .docx/.png —— 手稿本身走期刊，位图体积大且由脚本可重出。
 recursive-include paper *.py *.md
+# 投稿往来材料（.gitignore 已排除）不随存档发布：recursive-include 按磁盘取文件，不看 git。
+exclude paper/cover_letter*
+exclude paper/suggested_reviewers.md
 include paper/highlights.txt
 # ★ *.txt 不能漏：SI 正文写明 fig5 的完整终端会话「deposited with the SI」，
 #   而第一版只收了 *.dat *.npz，那句话就成了空头支票。

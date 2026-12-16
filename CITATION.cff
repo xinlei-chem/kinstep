@@ -1,5 +1,5 @@
 cff-version: 1.2.0
-message: "If you use KinSTEP, please cite the software and the accompanying paper."
+message: "If you use KinSTEP, please cite the software using the DOI below."
 title: "KinSTEP: a verified microkinetic solver spanning thermal, electro-, photo- and sonocatalysis"
 abstract: >-
   A pure-Python microkinetic modelling package whose numerical core is modality-agnostic:
@@ -7,7 +7,7 @@ abstract: >-
   solver, with the external stimulus entering through a small driver interface.
 type: software
 license: GPL-3.0-or-later
-version: "0.1.0"
+version: "0.2.0"
 repository-code: "https://github.com/xinlei-chem/kinstep"
 doi: "10.5281/zenodo.23613003"
 identifiers:
@@ -16,7 +16,7 @@ identifiers:
     description: "Concept DOI; always resolves to the latest version."
   - type: doi
     value: "10.5281/zenodo.23613004"
-    description: "DOI of version v0.1.0, the version described in the paper."
+    description: "DOI of version v0.1.0."
 keywords:
   - microkinetic modelling
   - heterogeneous catalysis
@@ -30,14 +30,3 @@ authors:
     email: "xin.lei@wit.edu.cn"
     orcid: "https://orcid.org/0000-0002-2466-3891"
     affiliation: "School of Chemical Engineering and Pharmacy, Wuhan Institute of Technology, Wuhan 430205, China"
-preferred-citation:
-  type: article
-  title: "KinSTEP: a verified microkinetic solver spanning thermal, electro-, photo- and sonocatalysis"
-  journal: "Computer Physics Communications"
-  year: 2026
-  authors:
-    - family-names: "Lei"
-      given-names: "Xin"
-      email: "xin.lei@wit.edu.cn"
-      orcid: "https://orcid.org/0000-0002-2466-3891"
-      affiliation: "School of Chemical Engineering and Pharmacy, Wuhan Institute of Technology, Wuhan 430205, China"

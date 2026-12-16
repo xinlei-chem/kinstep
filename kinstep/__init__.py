@@ -19,4 +19,4 @@ from .driver import (available_drivers, make_driver, param_owner_table,   # noqa
                      Driver, DriverStack, register_driver)
 
 #: 版本号只在这里写一处，pyproject.toml 从这里读（dynamic version）
-__version__ = "0.2.0.dev0"
+__version__ = "0.2.0"

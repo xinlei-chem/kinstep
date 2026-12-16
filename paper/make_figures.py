@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""生成 CPC 论文的全部插图。所有数据都是**现跑出来的**，不是示意图。"""
+"""生成论文的全部插图。所有数据都是**现跑出来的**，不是示意图。"""
 import sys, os, time, warnings
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)            # 不写死绝对路径：代码存档会被下载到任意目录

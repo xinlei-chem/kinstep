@@ -1,4 +1,4 @@
-# KinSTEP deposit notes (CPC)
+# KinSTEP deposit notes
 
 > This file answers the three questions a referee or reader will ask: **what is in the deposit**,
 > **how third-party material is handled**, and **how far the archive runs once downloaded**.
@@ -168,7 +168,7 @@ paper/
 ```
 
 > **Every path is ASCII** (changed 2026-10-23). The directories and files previously had Chinese
-> names, which is fine for local development, but a CPC deposit is downloaded and unpacked
+> names, which is fine for local development, but a public code deposit is downloaded and unpacked
 > worldwide, and **a ZIP without the UTF-8 flag mangles such names**. File *contents* still contain
 > Chinese comments, which is unaffected — only filename encoding was at issue.
 

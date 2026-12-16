@@ -4,7 +4,7 @@ All notable changes to KinSTEP are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow
 [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.2.0] - 2026-12-17
 
 ### Fixed
 
@@ -56,7 +56,6 @@ All notable changes to KinSTEP are recorded here. The format follows
   returns `Y_F(omega)`, its low- and high-frequency limits and the coverage relaxation times, for
   direct comparison with AC voltammetry and impedance data. Validated against re-solved steady-state
   `dj/dU` and against a time-domain small-sine simulation with the transient solver. Covered by T19.
-
 - **Back-contact carrier extraction for photoelectrodes.** The pair-counted interface drain
   `½·Σ(ν_cb + ν_vb)·r` is only right for a particulate photocatalyst, where both carriers are
   consumed at the same surface. On a photoanode the surface consumes holes and the electrons leave
