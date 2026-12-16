@@ -1,0 +1,6 @@
+dataset,condition,alpha_low_ps,u_alpha_low_ps,alpha_high_ps,u_alpha_high_ps,note
+-,-,-,-,-,-,-
+Dark 1,EC (dark),0.95,0.11,2.95,0.26,same BiVO4 film as Light 1
+Dark 2,EC (dark),1.00,0.25,2.73,0.63,different film from Light 2
+Light 1,PEC (light),1.06,0.22,2.99,0.20,same BiVO4 film as Dark 1
+Light 2,PEC (light),0.95,0.24,3.13,0.16,different film from Dark 2

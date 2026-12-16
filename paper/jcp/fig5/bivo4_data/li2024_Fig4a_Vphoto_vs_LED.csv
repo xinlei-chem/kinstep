@@ -1,0 +1,18 @@
+point,phi,u_phi,V_photo,u_V_photo,x_px,y_px,note
+-,mW cm-2,mW cm-2,V,V,px,px,-
+1,0.0508,0.0005,0.1853,0.0024,192.0,441.0,
+2,0.1007,0.0019,0.1871,0.0043,235.0,440.5,dashed fit line touches marker
+3,0.1522,0.0016,0.2531,0.0024,261.0,422.5,
+4,0.151,0.0028,0.3281,0.0043,260.5,402.0,dashed fit line crosses marker
+5,0.51,0.0096,0.5681,0.0043,337.0,336.5,dashed fit line crosses marker
+6,0.7651,0.0082,0.6065,0.0024,362.5,326.0,
+7,1.4341,0.0269,0.8025,0.0043,402.0,272.5,overlaps next point; circle fit
+8,1.5284,0.0286,0.8684,0.0043,406.0,254.5,overlaps previous point; circle fit
+9,5.12,0.0959,1.0809,0.0043,482.0,196.5,dashed fit line crosses marker
+10,10.2279,0.1916,1.3574,0.0043,525.5,121.0,cluster of 4 overlapping markers; circle fit
+11,12.678,0.2375,1.297,0.0043,539.0,137.5,cluster of 4 overlapping markers; circle fit
+12,12.7792,0.3433,1.3776,0.0061,539.5,115.5,cluster of 4 overlapping markers; circle fit
+13,15.2229,0.2852,1.3355,0.0043,550.5,127.0,cluster of 4 overlapping markers; circle fit
+14,20.4317,0.2178,1.341,0.0024,569.0,125.5,
+15,23.0206,0.4312,1.4673,0.0043,576.5,91.0,overlaps next point; circle fit
+16,25.5283,0.6859,1.5131,0.0061,583.0,78.5,overlaps previous point; circle fit

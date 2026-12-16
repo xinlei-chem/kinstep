@@ -1,0 +1,29 @@
+series,point,phi,u_phi,PIA_550nm,J_photo,u_y,x_px,y_px,note
+-,-,mW cm-2,mW cm-2,mDOD,mA cm-2,same unit as y,px,px,-
+PIA_550nm,1,0.044,0.103,0.0207,,0.0036,140.5,456.5,near origin; lower part hidden under red markers; circle fit
+PIA_550nm,2,0.156,0.047,0.0555,,0.0016,142.5,439.0,
+PIA_550nm,3,0.156,0.047,0.0952,,0.0016,142.5,419.0,
+PIA_550nm,4,0.52,0.075,0.2185,,0.0026,149.0,357.0,overlaps next point; circle fit
+PIA_550nm,5,0.772,0.075,0.2374,,0.0026,153.5,347.5,overlaps previous point; circle fit
+PIA_550nm,6,1.444,0.047,0.3378,,0.0016,165.5,297.0,
+PIA_550nm,7,1.556,0.047,0.3736,,0.0016,167.5,279.0,
+PIA_550nm,8,5.138,0.047,0.4809,,0.0016,231.5,225.0,
+PIA_550nm,9,10.261,0.047,0.6241,,0.0016,323.0,153.0,
+PIA_550nm,10,12.836,0.047,0.5913,,0.0016,369.0,169.5,one of two repeats at the same intensity
+PIA_550nm,11,12.836,0.047,0.634,,0.0016,369.0,148.0,one of two repeats at the same intensity
+PIA_550nm,12,15.383,0.047,0.6121,,0.0016,414.5,159.0,
+PIA_550nm,13,20.505,0.047,0.6151,,0.0016,506.0,157.5,
+PIA_550nm,14,23.081,0.047,0.6807,,0.0016,552.0,124.5,
+PIA_550nm,15,25.656,0.047,0.7046,,0.0016,598.0,112.5,
+photocurrent,1,0.1,0.131,,0.0222,0.0172,141.5,464.0,"UNCERTAIN: cluster at origin, half clipped by x axis, under dashed fit line; circle fit"
+photocurrent,2,0.716,0.131,,0.0632,0.0172,152.5,458.5,"UNCERTAIN: cluster at origin, under dashed fit line; circle fit"
+photocurrent,3,1.444,0.103,,0.1303,0.0134,165.5,449.5,overlaps next point; circle fit
+photocurrent,4,1.528,0.159,,0.1601,0.0209,167.0,445.5,UNCERTAIN: mostly hidden behind previous point; circle fit on 37 visible px
+photocurrent,5,5.138,0.047,,0.57,0.006,231.5,390.5,dashed line crosses marker
+photocurrent,6,10.261,0.047,,1.2445,0.006,323.0,300.0,
+photocurrent,7,12.836,0.047,,1.524,0.006,369.0,262.5,one of two repeats at the same intensity
+photocurrent,8,12.836,0.047,,1.4159,0.006,369.0,277.0,one of two repeats at the same intensity
+photocurrent,9,15.383,0.047,,1.5538,0.006,414.5,258.5,
+photocurrent,10,20.533,0.047,,2.0606,0.006,506.5,190.5,dashed line crosses marker
+photocurrent,11,23.081,0.047,,2.2618,0.006,552.0,163.5,dashed line crosses marker
+photocurrent,12,25.628,0.047,,2.5375,0.006,597.5,126.5,
