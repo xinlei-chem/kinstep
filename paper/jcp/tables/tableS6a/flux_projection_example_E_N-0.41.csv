@@ -1,0 +1,19 @@
+quantity,value,unit_or_note
+case,ammonia synthesis (CATKINAS curve example; same inputs as regression T7),T=673 K; P(H2:N2:NH3)=75:25:1 bar; E_N=-0.41 eV (point 159 of 401)
+step,H2 + 2* <-> 2H*,step 1 (dissociative H2 adsorption)
+one_minus_z_step1,2.013353e-09,reversibility of step 1 from the double-precision solution
+max_scaled_residual_double,1.574e-15,Newton converged (criterion 1e-11)
+r1_unprojected,1.9602426113051377e-04,s^-1 site^-1; R_f*(1-z) from the converged double solution
+r1_projected,1.9602428914855039e-04,s^-1 site^-1; after weighted flux projection
+r1_mpmath_reference,1.9602428914854971e-04,s^-1 site^-1; precision='high' (mpmath; 60 digits)
+r1_CATKINAS_1000digit,1.9602428913864569e-04,s^-1 site^-1; independent reference (1000-digit arithmetic)
+relerr_unprojected_vs_mpmath,1.429e-07,
+relerr_projected_vs_mpmath,3.553e-15,
+relerr_mpmath_vs_CATKINAS,5.052e-11,floor set by the precision of the stored input constants
+H_balance_error_unprojected,1.429e-07,|2*r1/(3*r5) - 1|
+H_balance_error_projected,0.000e+00,
+all_57_points_median_relerr_unprojected,2.52e-07,57 converged points with 1e-12 < 1-z(step1) < 1e-6 (full table: flux_projection_ammonia_401.csv)
+all_57_points_max_relerr_unprojected,2.60e-04,at E_N=-0.10 eV (1-z = 1.1e-12)
+all_57_points_median_relerr_projected,2.66e-15,
+all_57_points_max_relerr_projected,6.34e-13,
+all_57_points_range_relerr_mpmath_vs_CATKINAS,4.5e-11 to 7.7e-11,

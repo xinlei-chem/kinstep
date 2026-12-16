@@ -1,0 +1,6 @@
+k_BT  typed 0.057994719627   recovered from kf 0.0579947196268067 (3779 pairs, relative spread 4.5e-16)  rel. diff -3.33e-12
+A     typed 14023061131580   recovered from kf 14023061132755.3  rel. diff 8.38e-11
+typed constants (TABLE S6a)  r1 = 1.9602428914854736e-04  rel. dev. from CATKINAS 5.051e-11   r5 5.051e-11
+constants recovered from kf  r1 = 1.9602428913864452e-04  rel. dev. from CATKINAS 5.995e-15   r5 5.773e-15
+only k_BT recovered          r1 = 1.9602428912221480e-04  rel. dev. from CATKINAS 8.382e-11   r5 8.382e-11
+only A recovered             r1 = 1.9602428916497708e-04  rel. dev. from CATKINAS 1.343e-10   r5 1.343e-10

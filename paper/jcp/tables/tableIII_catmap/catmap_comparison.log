@@ -1,0 +1,12 @@
+conditions: 225; same steady state as CatMAP: 193 (other branch 4, not converged 28, raised 0)
+coverage absolute difference: median 3.353e-31  max 8.347e-10
+conditions where CatMAP's own mass balance holds to 1e-10: 91 / 193
+  step 1 net rate, relative deviation at these conditions: median 5.329e-15  max 4.140e-11
+  step 2 net rate, relative deviation at these conditions: median 5.329e-15  max 6.054e-11
+  step 3 net rate, relative deviation at these conditions: median 4.441e-15  max 2.265e-14
+  step 1 CO adsorption (quasi-equilibrated)  all 193 conditions: median 2.422e-09  90th percentile 1.000e+00  below 1e-6 at 103
+  step 2 O2 dissociative adsorption          all 193 conditions: median 1.732e-14  90th percentile 2.344e+00  below 1e-6 at 113
+  step 3 CO* + O* -> CO2                     all 193 conditions: median 1.510e-14  90th percentile 1.000e+00  below 1e-6 at 105
+mass-balance residual relative to the largest step rate:
+  KinSTEP median 0.000e+00  max 0.000e+00
+  CatMAP  median 2.240e-08  max 2.009e+00
