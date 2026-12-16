@@ -288,6 +288,10 @@ def quantum_yields(pairs, G_abs, absorptance):
 
 
 # ══════════════════════ 外层：载流子收支自洽 ══════════════════════
+def _warn(info, msg):
+    info["warning"] = "\n".join(w for w in (info.get("warning"), msg) if w)
+
+
 def photo_steady(mech, en, state, p_gas=None, c_liq=None, drivers=None,
                  max_iter=60, tol=1e-10, damping=0.5, verbose=False, **kw):
     r"""解 **G = R_rec(x) + R_surf(x, θ)**，返回稳态解（x = ΔE_qfl/k_BT）。
@@ -354,6 +358,12 @@ def photo_steady(mech, en, state, p_gas=None, c_liq=None, drivers=None,
                    electron_balance=(G - R_rec - cb["R_e"] - (cb["R_back"] if mode == "electrons" else 0.0)) / G,
                    hole_balance=(G - R_rec - cb["R_h"] - (cb["R_back"] if mode == "holes" else 0.0)) / G,
                    **quantum_yields(cb["collected"], G, absb))
+        # 内层稳态没收敛时 rate_net 是废值，收支残差会大得离谱；两样都要报出来，不能只返回数
+        out["converged"] = bool(res.converged)
+        worst = max(abs(out["electron_balance"]), abs(out["hole_balance"]))
+        if not res.converged or worst > 1e-6:
+            out["warning"] = ("⚠ 光稳态不可信：内层稳态%s，两条收支最大失衡 %.2e。"
+                              % ("收敛" if res.converged else "未收敛", worst))
         gs = ph.get_param(state, "gamma_site_photo")
         if mode != "none":
             out["j_back"] = Q_E * float(gs) * cb["R_back"]
@@ -422,18 +432,16 @@ def photo_steady(mech, en, state, p_gas=None, c_liq=None, drivers=None,
         #   光电极的差额由背接触补上（R_back），不在此列。
         info["charge_imbalance"] = abs(R_e - R_h) / max(abs(R_e), abs(R_h), 1e-300)
         if info["charge_imbalance"] > 1e-6:
-            info["warning"] = (
-                "⚠ 电子与空穴的消耗速率不相等（%.3e vs %.3e，相对失衡 %.2e）——\n"
-                "   光催化剂会净充电，这在稳态下不可能。多半是某一步的 "
-                "nu_elec_cb / nu_hole_vb 配错了；若是光电极，设 carrier_extraction。"
-                % (R_e, R_h, info["charge_imbalance"]))
+            _warn(info, "⚠ 电子与空穴的消耗速率不相等（%.3e vs %.3e，相对失衡 %.2e）——\n"
+                        "   光催化剂会净充电，这在稳态下不可能。多半是某一步的 "
+                        "nu_elec_cb / nu_hole_vb 配错了；若是光电极，设 carrier_extraction。"
+                        % (R_e, R_h, info["charge_imbalance"]))
     else:
         info["charge_imbalance"] = 0.0
         if info["R_back"] < 0:
-            info["warning"] = (
-                "⚠ 背接触抽取为负（R_back = %.3e）：多子在从外电路**注入**，"
-                "表面消耗的多子比少子还多 —— 检查 carrier_extraction 与机理的符号。" % info["R_back"])
+            _warn(info, "⚠ 背接触抽取为负（R_back = %.3e）：多子在从外电路**注入**，"
+                        "表面消耗的多子比少子还多 —— 检查 carrier_extraction 与机理的符号。" % info["R_back"])
     if info["qfl_at_cap"]:
-        info["warning"] = "\n".join(w for w in (info.get("warning"), "⚠ 分裂碰到上限 qfl_max_eV，收支没闭合。") if w)
+        _warn(info, "⚠ 分裂碰到上限 qfl_max_eV，收支没闭合。")
     ph._last = dict(x=x, G=G, kT=kT, f=f, R_rec=info["R_rec"])
     return res, x, info

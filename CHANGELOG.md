@@ -17,6 +17,12 @@ All notable changes to KinSTEP are recorded here. The format follows
   affected; the qualitative conclusion is unchanged, the Tafel-slope statistics change. Steps whose
   rate constant is not of the form `A exp(-Ga/kT)` with the common prefactor (`given`, `collision`,
   per-step `A_pre`) are now also passed to the backend as equivalent barriers. Covered by T18 (6).
+- **`photo_steady` returned a non-converged steady state without saying so.** When the inner
+  steady state failed (for example a dark coverage of ~1e-37 under a near-equilibrium step, beyond
+  double precision), `photo_steady` returned its rates as the answer: in one such case the
+  back-contact current was 2.5e9 A m^-2 with a hole-balance residual of -6.8e8 and no warning.
+  `info` now carries `converged`, and a warning is issued whenever the inner solve did not converge
+  or either carrier balance is off by more than 1e-6.
 - `transient()` gained a wall-clock budget (`budget_s`) checked inside the right-hand side, so an
   integration that never returns in a stiff corner now degrades to the next solver stage instead of
   hanging.
