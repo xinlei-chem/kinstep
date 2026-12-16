@@ -43,8 +43,9 @@ compares the two element by element, so the archived copy cannot drift away from
 unnoticed.
 
 > Verifiability is unaffected: every comparison value reported digit by digit in the paper is
-> archived with the Supplementary Information (`paper/SI/fig2_data.npz` holds the 401-point CATKINAS
-> reference rates and coverages; `paper/SI/fig3d_drc.dat` and `figS1b_dps.dat` likewise). Publishing
+> archived in the reproduction package `paper/jcp/` (`paper/jcp/fig2/fig2_data.npz` holds the 401-point
+> CATKINAS reference rates and coverages; `paper/jcp/fig3/fig3c_drc.dat` and
+> `paper/jcp/figS1/figS1b_dps.dat` likewise). Publishing
 > the reference values one has compared against is normal and necessary in a scientific paper, and
 > is a different matter from redistributing the software.
 
@@ -88,55 +89,44 @@ and annotated one by one; nothing is transcribed from a secondary handbook. Sect
 ## 3. How far the archive runs
 
 ```bash
-pip install -e .                 # needs only numpy + scipy
-pip install -e ".[all]"          # plus mpmath (arbitrary precision) and matplotlib (plotting)
+pip install -e .                 # required: numpy, scipy and mpmath (arbitrary precision)
+pip install -e ".[all]"          # plus matplotlib (plotting)
 ./run_all_tests.sh
 ```
 
-The suite contains **82 assertions**, and **all of them run on a clean download** — the tier that
+The suite contains **76 assertions**, and **all of them run on a clean download** — the tier that
 used to require third-party software is gone, because the reference *values* it compares against are
-now archived with the deposit (section 2.1). What remains is a smaller distinction: five assertions
-need an optional extra.
-
-| assertions | what they need | behaviour without it |
-|---|---|---|
-| 77 | NumPy and SciPy only | — |
-| 4 | the optional `mpmath` extra (values below the double-precision floor) | reported as *skipped*, with the reason, never as failed |
-| 1 | the optional `matplotlib` extra (a figure export) | as above |
+now archived with the deposit (section 2.1). One assertion exports a figure and needs the optional
+`matplotlib` extra; without it, that assertion is reported as *skipped* with the reason, never as
+failed.
 
 > Skipping is not silent: the summary line prints the number skipped, and each skipped assertion
 > prints why. Setting `KINSTEP_CATKINAS_DIR` makes the comparisons read the original distribution
 > instead of the archived arrays, and adds one assertion's worth of element-by-element checking
 > that the two agree.
 
-**The three configurations, all measured** (the last two by installing a freshly built source
-distribution into an empty virtual environment):
+**Measured configurations** (the second by installing a freshly built package into an empty virtual
+environment):
 
 | configuration | result |
 |---|---|
-| optional extras installed, reference distribution present | **82 passed / 0 failed / 0 skipped** |
-| optional extras installed, reference distribution absent | **82 passed / 0 failed / 0 skipped** |
-| only numpy and scipy | **77 passed / 0 failed / 5 skipped** |
+| optional extras installed | **76 passed / 0 failed / 0 skipped** |
+| required dependencies only | **75 passed / 0 failed / 1 skipped** (the figure export) |
 
-The five skips in the third configuration are the designed behaviour of optional extras, not
-defects: four assertions compare against values that cannot be resolved in double precision at all
-(so without `mpmath` there is nothing to compare), and one exports a figure (so without
-`matplotlib` there is no figure). Each prints its own reason.
+**Reproduction package.** `paper/jcp/` holds, for every figure and computed table of the JCP
+manuscript, the script that produces it and the data it produced. Each directory is named after the
+figure or table (`fig2/`, `figS3/`, `tables/tableS6a/`, …) and has one entry script; every script
+writes next to itself and runs from any working directory.
 
-**Figures.** Three scripts produce the five figures: `paper/make_figures.py` (Figs. 1, 2, 3, S1),
-`paper/make_fig4_maps.py` (Fig. 4) and `paper/make_fig5_cli.py` (Fig. 5).
-
-- Fig. 1, Fig. 3(a–c) and Fig. S1(a) are fully self-contained.
-- Fig. 2 needs the CATKINAS reference data to be **recomputed** (without it the whole figure is
-  skipped; the values are in `SI/fig2_data.npz`).
-- Fig. 3(d) and Fig. S1(b) **fall back to the archived values in SI and redraw the same panel** when
-  the data is absent: the figure is reproducible, it is simply not recomputed.
-- Fig. 4 is fully self-contained (about 20 minutes for 4992 points); `--replot` redraws it from
-  `SI/fig4_maps.npz` so that adjusting the layout costs nothing.
-- Fig. 5 is fully self-contained and **stores no text**: every run re-executes the four commands
-  with `KINSTEP_LANG=en` and typesets whatever they print, so the figure cannot drift away from the
-  code. It carries its own gate — if any Chinese character appears in the output it refuses to draw.
-  The complete session is archived as `SI/fig5_cli_session.txt`.
+- FIG. 1 is a workflow diagram with no computed data; `fig1/` keeps the editable slide and its scene.
+- FIG. 2 and TABLE S6a recompute against the CATKINAS reference arrays archived in
+  `tests/catkinas_refdata.npz`, so they run on a clean download.
+- FIG. 5 starts from the digitized literature data in `fig5/bivo4_data/`; the publisher PDFs they
+  were digitized from are not redistributed, and `fig5/bivo4_data/README.md` gives their DOIs.
+- FIG. S4 re-executes the four commands with `KINSTEP_LANG=en` and keeps their raw output in
+  `figS4/raw/`.
+- The CatMAP comparison (`tables/tableIII_catmap/`) reads the solution exported from CatMAP; CatMAP
+  itself is not needed.
 
 ---
 
@@ -155,13 +145,11 @@ run_all_tests.sh         the regression suite
 kinstep/                 the package, 18 modules, about 6900 lines
 tests/                   14 numerical suites, about 2200 lines; _root.py and refdata.py make paths portable
 examples/                six runnable examples (ex1 … ex6)
-paper/
-  make_figures.py        Figs. 1, 2, 3, S1
-  make_fig4_maps.py      Fig. 4 (two-dimensional maps for four modalities; --replot redraws from npz)
-  make_fig5_cli.py       Fig. 5 (command-line interface; re-runs the commands, stores no fixed text)
-  compare_catmap.py      comparison with the solution exported from CatMAP (SI/catmap_co_oxidation.json)
-  figures/               all figures (*.pdf is shipped, *.png is not)
-  SI/                    plottable raw data *.dat / *.npz and the full fig. 5 session
+paper/jcp/                the reproduction package of the JCP manuscript (section 3)
+  _common.py             constants and paths shared by the entry scripts
+  fig1/ … fig5/          one directory per figure of the manuscript
+  figS1/ … figS4/        one directory per figure of the Supplementary Information
+  tables/                tableS6a/, tableS12_S13/, tableIII_catmap/
 ```
 
 > **Every path is ASCII** (changed 2026-10-23). The directories and files previously had Chinese
@@ -169,14 +157,13 @@ paper/
 > worldwide, and **a ZIP without the UTF-8 flag mangles such names**. File *contents* still contain
 > Chinese comments, which is unaffected — only filename encoding was at issue.
 
-`paper/` carries the **figure scripts, the plottable raw data of the SI (`*.dat`, `*.npz`) and the
-vector figures (`*.pdf`)**. The manuscript and the text of the Supplementary Information are not
-kept in the repository; they go to the journal.
-The `.png` bitmaps are not included either, because the scripts regenerate them.
+`paper/jcp/` carries the **scripts and the plottable data they produce** (`*.csv`, `*.dat`, `*.npz`,
+`*.json`, logs). The manuscript, the text of the Supplementary Information and the typeset figures
+are not kept in the repository; they go to the journal.
 
-**Not in the deposit:** the third-party reference data of section 2, `notes/` (an internal
-development log in Chinese), `notes/FAILED_*.log`, `__pycache__`, `paper/*.docx` and
-`paper/figures/*.png`.
+**Not in the deposit:** the third-party reference data of section 2, the publisher PDFs behind
+`paper/jcp/fig5/bivo4_data/`, `notes/` (an internal development log in Chinese),
+`notes/FAILED_*.log` and `__pycache__`.
 
 > `kinstep.egg-info/PKG-INFO` and `SOURCES.txt` do appear in the source distribution: setuptools
 > regenerates and includes that metadata itself, `prune` in `MANIFEST.in` does not reach it, and it
@@ -187,10 +174,10 @@ Packaging and self-check:
 ```bash
 python -m build --sdist
 A=dist/kinstep-*.tar.gz
-tar tzf $A | grep -cE "refdata_local|catmap|data1\.mat|\.docx"   # forbidden items; must be 0
+tar tzf $A | grep -cE "refdata_local|/catmap/|data1\.mat|\.docx"   # forbidden items; must be 0
 tar tzf $A | grep -c 'tests/catkinas_refdata.npz'       # the archived reference arrays; must be 1
 tar tzf $A | grep -cP '[^\x00-\x7F]'                    # non-ASCII filenames; must be 0
-tar tzf $A | grep -c 'paper/SI/fig5_cli_session.txt'    # the SI says it is deposited; must be 1
+tar tzf $A | grep -c 'paper/jcp/figS4/raw/d.txt'       # the reproduction package is included; must be 1
 ```
 
 > All three checks are read as **counts**. `tar` also prints 0 when it cannot find the archive at

@@ -11,10 +11,10 @@ CatMAP 是 GPLv3，再分发是允许的，但它的上游完整克隆（9.3 MB�
 没有用处——本套回归的真值一个字节都不来自 CatMAP（见 ATTRIBUTION.md
 第三节），所以同样不进发行物。
 
-依赖这些数据的回归（T7/T8/T9/T9b/T10/T11）在数据缺失时**以退出码 77
-跳过**，不算失败；其余 8 套与 6 个案例、CLI、错误路径检查完全自足。
-论文里逐数字报告的对比值已随 SI 存档（paper/SI/*.npz、*.dat），
-所以结论可核，只是重跑那几套需要自备 CATKINAS。
+随包分发的是回归实际比对的那几组数组（tests/catkinas_refdata.npz），
+所以依赖这些数据的回归（T7/T8/T9/T9b/T10/T11）在干净下载上也能跑；
+设了 KINSTEP_CATKINAS_DIR 时改读原件。两者都没有才以退出码 77 跳过，不算失败。
+论文图表所用的对比值另存在复现包 paper/jcp/ 里。
 """
 import os
 import sys

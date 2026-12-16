@@ -11,13 +11,11 @@ __pycache__/
 *.py[cod]
 
 # ── 论文的二进制成品 ──
-# docx/pdf 投稿成品与 PNG 位图不入库（位图由 make_figures.py 可重出）。
-# 但 paper/figures/*.pdf 是矢量图成品，**故意入库**：共 436 KB，
-# 审稿人和用户 clone 下来就能直接看图，不必装 matplotlib 重跑。
+# 投稿成品不入库；复现包里脚本顺手画的检查图（如 fig5 的标定图）可重出，也不入库。
 paper/*.docx
 paper/*.pdf
-paper/figures/*.png
-paper/SI/*.png
+paper/jcp/**/*.png
+paper/jcp/**/*.pdf
 
 # ── 改稿时的时间戳备份，绝不进公开仓库 ──
 *.bak.*

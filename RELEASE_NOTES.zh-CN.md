@@ -30,9 +30,9 @@ CATKINAS（Chen、Wang、Hu，华东理工）是 **闭源发行物**（MATLAB pc
 `Examples/result_curve/data1.mat`、`Examples/result_map/data1.mat`
 **不随本存档分发**。
 
-> 可核性不受影响：论文里逐数字报告的对比值已随 SI 存档
-> （`paper/SI/fig2_data.npz` 含 401 点的 CATKINAS 参考速率与覆盖度，
-> `paper/SI/fig3d_drc.dat`、`figS1b_dps.dat` 同理）。
+> 可核性不受影响：论文里逐数字报告的对比值已存进复现包 `paper/jcp/`
+> （`paper/jcp/fig2/fig2_data.npz` 含 401 点的 CATKINAS 参考速率与覆盖度，
+> `paper/jcp/fig3/fig3c_drc.dat`、`paper/jcp/figS1/figS1b_dps.dat` 同理）。
 > 在科学论文中登载"我们对照的参考值"是正常且必要的做法，与再分发该软件是两回事。
 
 想自己重跑这几套回归：自备 CATKINAS，然后
@@ -72,45 +72,35 @@ Shomate 系数取自 **NIST Chemistry WebBook（SRD 69）原始条目**，逐条
 ## 三、拿到存档能跑到什么程度
 
 ```bash
-pip install -e .                 # 只需要 numpy + scipy
-pip install -e ".[all]"          # 另加 mpmath（高精度）与 matplotlib（作图）
+pip install -e .                 # 必需依赖：numpy、scipy、mpmath（高精度）
+pip install -e ".[all]"          # 另加 matplotlib（作图）
 ./run_all_tests.sh
 ```
 
-回归共 **82 项断言，全部能在干净下载后跑**（原先那个「需第三方软件」的档已经没有了，
-因为它要比的**参考值**现在随包分发，见第二节）。剩下的区别只是：5 项依赖可选件。
+回归共 **76 项断言，全部能在干净下载后跑**（原先那个「需第三方软件」的档已经没有了，
+因为它要比的**参考值**现在随包分发，见第二节）。只有一项出图检查需要可选件 matplotlib，
+没装时按"跳过"计并打印原因，不报失败。
 
-| 档 | 项数 | 内容 | 干净下载后能否跑 |
-|---|---|---|---|
-| **A 自足** | **66** | 环境与全包语法扫描；T3b/T4/T5/T6/T12/T13/T14/T15 八套数值回归（含 Koper 逐点右端、稳态 vs 解析闭式解、光催化电荷守恒、超声份额反推）；CLI 20 项；6 个案例；21 项文档数字一致性；5 条错误路径 | **能**。装了可选件 66 项全过；只有 numpy+scipy 时其中"出图 volcano.png"一项按跳过计（matplotlib 属可选件），为 65 过 |
-| **B 需第三方参考数据** | **14** | T7/T8/T9/T9b/T10/T11 六套（CATKINAS 401 点描述符扫描、315 点流动反应器图、DRC、热力学链路、高精度阶梯），以及 ③ 段里依赖它们的 8 项关键数字检查 | 自备 CATKINAS 并设 `KINSTEP_CATKINAS_DIR` 后能跑；否则**以退出码 77 跳过**，计为"跳过"而非失败 |
+> 跳过不是静默的：汇总行会印「跳过 N 项」，每项跳过都打印原因。设了 `KINSTEP_CATKINAS_DIR`
+> 时改读参考原件，并多一项逐元素核对原件与存档数组一致。
 
-> 跳过不是静默的：汇总行会印「跳过 N 项」，每套跳过的回归也会打印需要哪个文件、
-> 去哪里找、怎么设环境变量。
-
-**实测的三种配置**（后两种都是把新打的 sdist 装进空 venv 裸跑的）：
+**实测的配置**（第二种是把新打的包装进空 venv 裸跑的）：
 
 | 配置 | 结果 |
 |---|---|
-| 装了可选件，且备有参考原件 | **82 过 / 0 失败 / 0 跳过** |
-| 装了可选件，没有参考原件 | **82 过 / 0 失败 / 0 跳过** |
-| 只有 numpy + scipy | **77 过 / 0 失败 / 5 跳过** |
+| 装了可选件 | **76 过 / 0 失败 / 0 跳过** |
+| 只装必需依赖 | **75 过 / 0 失败 / 1 跳过**（出图那一项） |
 
-第三种多跳过的那一项是"出图 volcano.png"——matplotlib 是**可选**件，
-没装就不出图本来就是设计如此，所以按跳过计，不报失败。
+**复现包**：`paper/jcp/` 按 JCP 稿的图号、表号各设一个子目录（`fig2/`、`figS3/`、
+`tables/tableS6a/` 等），每个子目录一个入口脚本，脚本和它产出的数据放在一起；
+脚本把结果写在自己旁边，从哪个工作目录运行都一样。
 
-**插图**：三个脚本分管五张图 ——
-`paper/make_figures.py`（Fig.1/2/3/S1）、`paper/make_fig4_maps.py`（Fig.4）、
-`paper/make_fig5_cli.py`（Fig.5）。
-
-- Fig.1、Fig.3(a–c)、Fig.S1(a) 完全自足；
-- Fig.2 需要 CATKINAS 参考数据才能**重算**（缺数据时整图跳过，数值见 `SI/fig2_data.npz`）；
-- Fig.3(d) 与 Fig.S1(b) 在缺数据时**退回 SI 里已存档的数值重绘同一张图**——图可复现，只是不重算；
-- Fig.4 完全自足（约 20 分钟算 4992 个点）；加 `--replot` 直接读 `SI/fig4_maps.npz` 重绘，
-  调图不必重算；
-- Fig.5 完全自足，且**不存任何文本**：每次出图都真跑四条 `KINSTEP_LANG=en` 命令再排版，
-  所以图不会和代码脱节。它自带一道闸——输出里出现任何汉字就拒绝出图。
-  完整会话另存 `SI/fig5_cli_session.txt`。
+- FIG. 1 是流程图，没有计算数据；`fig1/` 存可编辑的幻灯片和它的场景描述。
+- FIG. 2 与 TABLE S6a 对照的是 `tests/catkinas_refdata.npz` 里存档的 CATKINAS 参考数组，干净下载就能跑。
+- FIG. 5 从 `fig5/bivo4_data/` 的文献数字化数据出发；数字化所用的出版方 PDF 不随仓库分发，
+  DOI 写在 `fig5/bivo4_data/README.md`。
+- FIG. S4 每次都以 `KINSTEP_LANG=en` 真跑四条命令，原始输出存在 `figS4/raw/`。
+- CatMAP 对照（`tables/tableIII_catmap/`）读 CatMAP 导出的求解结果，不需要装 CatMAP。
 
 ---
 
@@ -129,13 +119,11 @@ kinstep/                 包本体 18 个模块 ≈ 6900 行
 tests/                   14 套数值回归 ≈ 2200 行；_root.py / refdata.py 负责路径可移植
 examples/                6 个可直接跑的案例（ex1…ex6）
 notes/DEVLOG.md          逐条的坑：现象 → 根因 → 修复 → 防复发
-paper/
-  make_figures.py        Fig.1 / 2 / 3 / S1
-  make_fig4_maps.py      Fig.4（四模态二维彩图；--replot 从 npz 重绘）
-  make_fig5_cli.py       Fig.5（命令行界面；每次真跑命令，不存死文本）
-  compare_catmap.py      与 CatMAP 导出解的对照（SI/catmap_co_oxidation.json）
-  figures/               全部插图（*.pdf 随分发，*.png 不随）
-  SI/                    可作图原始数据 *.dat / *.npz + fig5 完整会话
+paper/jcp/                JCP 稿的复现包（第三节）
+  _common.py             各入口脚本共用的常数与路径
+  fig1/ … fig5/          正文每张图一个目录
+  figS1/ … figS4/        SI 每张图一个目录
+  tables/                tableS6a/、tableS12_S13/、tableIII_catmap/
 ```
 
 > ★ **全部路径都是 ASCII**（2026-10-23 改）。
@@ -143,10 +131,11 @@ paper/
 > 对本地开发没问题，但公开的代码存档要被全球下载解压，**ZIP 不带 UTF-8 标志时文件名会乱码**。
 > 文件**内容**仍是中文注释，那不受影响——出问题的只有文件名编码。
 
-`paper/` 里收的是**出图脚本、SI 的可作图原始数据（`*.dat`/`*.npz`）和矢量图（`*.pdf`）**；
-手稿和 SI 正文不放进仓库，直接投期刊；`.png` 位图也不收，由脚本可重出。
+`paper/jcp/` 里收的是**脚本和它们产出的可作图数据**（`*.csv`、`*.dat`、`*.npz`、`*.json`、日志）；
+手稿、SI 正文和排好的图不放进仓库，直接投期刊。
 
-**不在存档里**：`真值/`（第二节）、`notes/FAILED_*.log`、`__pycache__`、`paper/*.docx`、`paper/figures/*.png`。
+**不在存档里**：`refdata_local/`（第二节）、`paper/jcp/fig5/bivo4_data/` 所依据的出版方 PDF、
+`notes/`、`__pycache__`。
 
 > `kinstep.egg-info/PKG-INFO` 与 `SOURCES.txt` 会出现在 sdist 里——那是 setuptools
 > 自己每次重新生成并强制打包的元数据，`MANIFEST.in` 的 `prune` 管不到，也无害。
@@ -156,9 +145,10 @@ paper/
 ```bash
 python -m build --sdist
 A=dist/kinstep-*.tar.gz
-tar tzf $A | grep -cE "真值|catmap|data1\.mat|\.docx"   # 禁入项，必须是 0
+tar tzf $A | grep -cE "refdata_local|/catmap/|data1\.mat|\.docx"   # 禁入项，必须是 0
+tar tzf $A | grep -c 'tests/catkinas_refdata.npz'       # 存档的参考数组，必须是 1
 tar tzf $A | grep -cP '[^\x00-\x7F]'                    # 非 ASCII 文件名，必须是 0
-tar tzf $A | grep -c 'paper/SI/fig5_cli_session.txt'    # SI 说收了它，必须是 1
+tar tzf $A | grep -c 'paper/jcp/figS4/raw/d.txt'       # 复现包随包，必须是 1
 ```
 
 > ⚠ 三条都要**看计数**。`tar` 找不到归档时也会打印 0，

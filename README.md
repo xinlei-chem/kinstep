@@ -179,7 +179,8 @@ end that returned `Ga_fwd=0.42`, all that survived was `template_key`, `question
   flow reactor).
 - [`ATTRIBUTION.md`](ATTRIBUTION.md) — which published methods are used, and the avoidance clauses.
 - [`RELEASE_NOTES.md`](RELEASE_NOTES.md) — what is and is not redistributed, and why.
-- `paper/` — the Supplementary Information, the figure scripts and the raw data behind every figure.
+- `paper/jcp/` — the reproduction package of the JCP manuscript: for every figure and computed table,
+  the script that produces it and the data it produced.
 
 ## 6. Citing
 
