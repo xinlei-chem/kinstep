@@ -1,0 +1,43 @@
+# her - hydrogen evolution, HER (Volmer-Heyrovsky-Tafel)
+# source: Volmer-Heyrovsky-Tafel mechanism; for the dG_H* volcano see Norskov et al. J. Electrochem. Soc. 2005, 152, J23
+# ! This template carries NO energy values - the mechanism is public knowledge, the energies are private data for your own system.
+#    every [[steps]] block below needs Ga_fwd and dG_rxn (eV) from you.
+
+[mechanism]
+text = '''
+H+ + e- + * <-> H*            {beta_ct: 0.5}
+H* + H+ + e- -> H2 + *        {beta_ct: 0.5}
+2H* -> H2 + 2*
+'''
+
+[conditions]
+T_K = 298.15
+c_liq = { "H+" = 1.0 }
+p_gas = { H2 = 1.0 }
+
+[drivers.electro]
+U_elec = 0.0
+U_ref = 'SHE'
+pH_val = 0.0
+gamma_site = 2.2e-05
+
+[[steps]]
+# (1) H+ + e- + * <-> H*
+#     what to compute: Volmer step - the key quantity is dG_H* (hydrogen adsorption free energy)
+# Ga_fwd = ?   # forward activation free energy (eV) - uncomment once filled in
+# dG_rxn = ?   # reaction free energy (eV)
+
+[[steps]]
+# (2) H* + H+ + e- -> H2 + *
+#     what to compute: Heyrovsky step
+# Ga_fwd = ?   # forward activation free energy (eV) - uncomment once filled in
+# dG_rxn = ?   # reaction free energy (eV)
+
+[[steps]]
+# (3) 2H* -> H2 + 2*
+#     what to compute: Tafel step (chemical recombination, no electron transfer)
+# Ga_fwd = ?   # forward activation free energy (eV) - uncomment once filled in
+# dG_rxn = ?   # reaction free energy (eV)
+
+[solver]
+precision = "auto"

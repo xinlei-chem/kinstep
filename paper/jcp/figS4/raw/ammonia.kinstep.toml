@@ -1,0 +1,41 @@
+# KinSTEP input file (single steady state)
+# Write the mechanism just as you would on paper: `*` is a site, `<->` reversible, `->` irreversible, `(l)` liquid, `e-` electron.
+# nu_elec (the electron stoichiometry) is **counted from the equation automatically** - you do not fill it in.
+
+[mechanism]
+text = '''
+H2 + 2* <-> 2H*
+N2 + 2* <-> 2N*
+N* + H* <-> NH* + *
+NH* + H* <-> NH2* + *
+NH2* + H* <-> NH3 + 2*
+'''
+
+[conditions]
+T_K = 673.0
+p_gas = { H2 = 75.0, N2 = 25.0, NH3 = 1.0 }
+
+# Per-step energies (eV), in the same order as the mechanism lines
+
+[[steps]]
+Ga_fwd = 1.310101
+dG_rxn = +0.397301
+
+[[steps]]
+Ga_fwd = 3.044256
+dG_rxn = +1.504256
+
+[[steps]]
+Ga_fwd = 1.403200
+dG_rxn = -0.180000
+
+[[steps]]
+Ga_fwd = 1.466500
+dG_rxn = -0.450000
+
+[[steps]]
+Ga_fwd = 1.812700
+dG_rxn = -0.405974
+
+[solver]
+precision = "auto"      # double / auto / high - auto escalates the precision when it is needed

@@ -1,0 +1,20 @@
+
+what was understood
+──────────────────────────────
+what was understood (rule-based translation, no LLM)
+  input: hydrogen evolution at pH 0, -0.1 V vs SHE, 25 C
+  matched system: her —— hydrogen evolution, HER (Volmer-Heyrovsky-Tafel) [electro]
+  values extracted from your sentence (all tagged user_given):
+     U_elec = -0.1  <- from "-0.1 v"
+     U_ref = SHE  <- from "vs SHE" (reference scale (not a number))
+     pH_val = 0  <- from "ph 0"
+  ★ still needed from you (this module will never guess these):
+     · the energies of all 3 steps (Ga_fwd and dG_rxn per step, in eV) - this is the part only you can supply:
+     ·     (1) H+ + e- + * <-> H*   <- Volmer step - the key quantity is dG_H* (hydrogen adsorption free energy)
+     ·     (2) H* + H+ + e- -> H2 + *   <- Heyrovsky step
+     ·     (3) 2H* -> H2 + 2*   <- Tafel step (chemical recombination, no electron transfer)
+     · temperature (K or degC); the typical value for this system is 298.15 K, but use your own experiment
+     · active-site areal density gamma_site (mol/m2), used to convert the surface rate into a current density
+
+✓ wrote request.kinstep.toml (mechanism + the conditions you stated; the energy slots are still empty)
+   next: kinstep check request.kinstep.toml

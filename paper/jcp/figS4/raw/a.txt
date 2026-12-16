@@ -1,0 +1,7 @@
+✓ wrote her.kinstep.toml - hydrogen evolution, HER (Volmer-Heyrovsky-Tafel)
+   all 3 mechanism steps are filled in; 6 energy slots are left for you (each one says what to compute)
+   source: Volmer-Heyrovsky-Tafel mechanism; for the dG_H* volcano see Norskov et al. J. Electrochem. Soc. 2005, 152, J23
+   · H+ appears explicitly in the mechanism, so the potential MUST be on the SHE scale - using RHE would count pH twice
+   · the Tafel slope identifies the rate-determining step: Volmer ~120, Heyrovsky ~40, Tafel ~30 mV/dec
+
+   next: kinstep check her.kinstep.toml   # it tells you, item by item, what is still missing

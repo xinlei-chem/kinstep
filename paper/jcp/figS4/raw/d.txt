@@ -1,0 +1,42 @@
+
+steady-state result
+──────────────────────────────
+steady state (ode(4 continuation stages up to 4.9e+03 s) → damped-newton(1 steps, analytic Jacobian, clamp+backtracking) -> high-precision(50 digits), 3 iterations, converged)
+  coverages:  H*=0.219289  N*=6.07382e-07  NH*=3.81309e-06  NH2*=0.0025178
+  vacancies:  *=0.778189
+  site-balance error: *:0.00e+00
+  scaled residual ||F||_inf = 1.855e-50
+  net rate per step (after flux projection): r1=1.01189e-08  r2=3.37296e-09  r3=6.74591e-09  r4=6.74591e-09  r5=6.74591e-09
+  per-step 1-z and attainable precision:
+     step 1  1-z=1.027e-13    attainable rel. precision 9.7e-04   (~3 digits)  <- inferred from flux conservation
+     step 2  1-z=0.9955       attainable rel. precision 1.0e-16   (~15 digits)
+     step 3  1-z=0.0001163    attainable rel. precision 8.6e-13   (~12 digits)
+     step 4  1-z=5.519e-05    attainable rel. precision 1.8e-12   (~11 digits)
+     step 5  1-z=3.27e-05     attainable rel. precision 3.1e-12   (~11 digits)
+  flux-projection correction = 0.00e+00 (i.e. how far the raw solution was from flux consistency)
+  ✓ flux-conservation self-check: max relative residual 4.09e-17
+  ⚠ step 1 is quasi-equilibrated: 1-z = 1.027e-13, so on its own it reaches only 9.7e-04 relative precision (~3 significant digits); its net rate was inferred from the other steps by flux conservation.
+
+degree of rate control (DRC)
+──────────────────────────────
+  (finite-difference step delta=2.0e-03 chosen automatically by Campbell's sum rule)
+DRC (delta = 2.00e-03 eV, target = NH2* + H* <-> NH3 + 2*)
+  step-wise DRC (Campbell):
+     step 1  H2 + 2* <-> 2H*              X_B = -0.000000
+     step 2  N2 + 2* <-> 2N*              X_B = +0.999998
+     step 3  N* + H* <-> NH* + *          X_B = +0.000001
+     step 4  NH* + H* <-> NH2* + *        X_B = +0.000000
+     step 5  NH2* + H* <-> NH3 + 2*       X_B = +0.000000
+     ★ sum rule  sum X_B = 1.000000000 (should be 1; deviation 2.9e-13)
+  intermediate DRC:
+     H*       X_I = -0.438577
+     N*       X_I = -0.000001
+     NH*      X_I = -0.000008
+     NH2*     X_I = -0.005036
+     *        X_I = -1.556378
+     sum X_I = -2.000000
+  reaction orders: H2: -0.2033  N2: +1.0045  NH3: -0.0140
+  apparent activation energy Ea_app = 3.016887 eV
+  ✓ sum rule  sum X_B = 1.000000000000 (deviation 2.9e-13)
+
+  text report -> ammonia.kinstep_out/result.txt
