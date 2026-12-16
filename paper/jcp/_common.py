@@ -30,8 +30,15 @@ HER_TEXT = ("H+ + e- + * <-> H*            {beta_ct: 0.5}\n"
             "H* + H+ + e- <-> H2 + *       {beta_ct: 0.5}\n"
             "2H* <-> H2 + 2*\n")
 HER_DG_H = -0.10
-HER_GA = (0.45, 0.60, 0.75)                                 # 正向活化自由能（eV），0 V vs SHE
-HER_DG = (HER_DG_H, -HER_DG_H, -2.0 * HER_DG_H)
+HER_GA = (0.45, 0.60, 0.75)                                 # 正向活化自由能（eV），0 V vs SHE，不随 ΔG_H* 变
+
+
+def her_dg(dG_H):
+    """三步的反应自由能（Volmer、Heyrovsky、Tafel）由 ΔG_H* 推出。"""
+    return (dG_H, -dG_H, -2.0 * dG_H)
+
+
+HER_DG = her_dg(HER_DG_H)
 HER_T, HER_P_H2, HER_GAMMA = 298.15, 1.0, 2.2e-5          # K、bar、位点面密度 mol m⁻²
 
 

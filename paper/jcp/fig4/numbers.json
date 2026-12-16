@@ -12,6 +12,226 @@
  "b": {
   "converged": 1728,
   "conditions": 1728,
+  "abs_j_min": 0.0008355489119585141,
+  "abs_j_max": 4555261.943351118,
+  "tafel_defined_below_400": 1728,
+  "tafel_at_or_above_400": 0,
+  "tafel_median": 107.66116866503339,
+  "tafel_q1": 47.14199582109252,
+  "tafel_q3": 118.06521894844136,
+  "band_25_45_percent": 23.61111111111111,
+  "band_100_140_percent": 56.48148148148148,
+  "thetaH_min": 3.772856339182047e-07,
+  "thetaH_max": 0.9999996281287085,
+  "drc_conditions": 108,
+  "rate_controlling_counts": {
+   "Volmer": 1,
+   "Heyrovsky": 105,
+   "Tafel": 2
+  },
+  "drc_sum_max_deviation": 2.6506556807026627e-05,
+  "rate_controlling_by_dG_H": [
+   {
+    "dG_H": -0.4,
+    "steps_from_most_cathodic": [
+     "Heyrovsky",
+     "Heyrovsky",
+     "Heyrovsky",
+     "Heyrovsky",
+     "Heyrovsky",
+     "Heyrovsky",
+     "Heyrovsky",
+     "Heyrovsky",
+     "Tafel"
+    ]
+   },
+   {
+    "dG_H": -0.3319148936170213,
+    "steps_from_most_cathodic": [
+     "Heyrovsky",
+     "Heyrovsky",
+     "Heyrovsky",
+     "Heyrovsky",
+     "Heyrovsky",
+     "Heyrovsky",
+     "Heyrovsky",
+     "Heyrovsky",
+     "Tafel"
+    ]
+   },
+   {
+    "dG_H": -0.2638297872340426,
+    "steps_from_most_cathodic": [
+     "Heyrovsky",
+     "Heyrovsky",
+     "Heyrovsky",
+     "Heyrovsky",
+     "Heyrovsky",
+     "Heyrovsky",
+     "Heyrovsky",
+     "Heyrovsky",
+     "Volmer"
+    ]
+   },
+   {
+    "dG_H": -0.19574468085106383,
+    "steps_from_most_cathodic": [
+     "Heyrovsky",
+     "Heyrovsky",
+     "Heyrovsky",
+     "Heyrovsky",
+     "Heyrovsky",
+     "Heyrovsky",
+     "Heyrovsky",
+     "Heyrovsky",
+     "Heyrovsky"
+    ]
+   },
+   {
+    "dG_H": -0.12765957446808512,
+    "steps_from_most_cathodic": [
+     "Heyrovsky",
+     "Heyrovsky",
+     "Heyrovsky",
+     "Heyrovsky",
+     "Heyrovsky",
+     "Heyrovsky",
+     "Heyrovsky",
+     "Heyrovsky",
+     "Heyrovsky"
+    ]
+   },
+   {
+    "dG_H": -0.05957446808510641,
+    "steps_from_most_cathodic": [
+     "Heyrovsky",
+     "Heyrovsky",
+     "Heyrovsky",
+     "Heyrovsky",
+     "Heyrovsky",
+     "Heyrovsky",
+     "Heyrovsky",
+     "Heyrovsky",
+     "Heyrovsky"
+    ]
+   },
+   {
+    "dG_H": 0.008510638297872353,
+    "steps_from_most_cathodic": [
+     "Heyrovsky",
+     "Heyrovsky",
+     "Heyrovsky",
+     "Heyrovsky",
+     "Heyrovsky",
+     "Heyrovsky",
+     "Heyrovsky",
+     "Heyrovsky",
+     "Heyrovsky"
+    ]
+   },
+   {
+    "dG_H": 0.07659574468085106,
+    "steps_from_most_cathodic": [
+     "Heyrovsky",
+     "Heyrovsky",
+     "Heyrovsky",
+     "Heyrovsky",
+     "Heyrovsky",
+     "Heyrovsky",
+     "Heyrovsky",
+     "Heyrovsky",
+     "Heyrovsky"
+    ]
+   },
+   {
+    "dG_H": 0.14468085106382977,
+    "steps_from_most_cathodic": [
+     "Heyrovsky",
+     "Heyrovsky",
+     "Heyrovsky",
+     "Heyrovsky",
+     "Heyrovsky",
+     "Heyrovsky",
+     "Heyrovsky",
+     "Heyrovsky",
+     "Heyrovsky"
+    ]
+   },
+   {
+    "dG_H": 0.21276595744680848,
+    "steps_from_most_cathodic": [
+     "Heyrovsky",
+     "Heyrovsky",
+     "Heyrovsky",
+     "Heyrovsky",
+     "Heyrovsky",
+     "Heyrovsky",
+     "Heyrovsky",
+     "Heyrovsky",
+     "Heyrovsky"
+    ]
+   },
+   {
+    "dG_H": 0.2808510638297872,
+    "steps_from_most_cathodic": [
+     "Heyrovsky",
+     "Heyrovsky",
+     "Heyrovsky",
+     "Heyrovsky",
+     "Heyrovsky",
+     "Heyrovsky",
+     "Heyrovsky",
+     "Heyrovsky",
+     "Heyrovsky"
+    ]
+   },
+   {
+    "dG_H": 0.3489361702127659,
+    "steps_from_most_cathodic": [
+     "Heyrovsky",
+     "Heyrovsky",
+     "Heyrovsky",
+     "Heyrovsky",
+     "Heyrovsky",
+     "Heyrovsky",
+     "Heyrovsky",
+     "Heyrovsky",
+     "Heyrovsky"
+    ]
+   }
+  ],
+  "dG_H_columns_with_negative_reverse_Tafel_barrier": [
+   -0.4,
+   -0.3829787234042553
+  ]
+ },
+ "c": {
+  "converged": 768,
+  "conditions": 768,
+  "order_min": 0.49995626743445704,
+  "order_max": 0.999686396684491,
+  "order_mean_first3_flux": 0.8798602240976025,
+  "order_mean_last3_flux": 0.4999842965349612,
+  "order_0p45_0p55_percent": 73.17708333333333,
+  "qfl_min": 0.4891768318496097,
+  "qfl_max": 1.459757555666718,
+  "iqe_min": 7.169589571360476e-07,
+  "iqe_max": 0.9998055461489426
+ },
+ "env": {
+  "kinstep": "0.2.0",
+  "git_head": "8676c0d",
+  "kinstep_dirty": false,
+  "cpu": "AMD Ryzen 7 2700X Eight-Core Processor",
+  "python": "3.12.3",
+  "numpy": "2.5.4",
+  "scipy": "1.18.1",
+  "mpmath": "1.4.1",
+  "OMP_NUM_THREADS": "1"
+ },
+ "n": {
+  "converged": 1728,
+  "conditions": 1728,
   "abs_j_min": 23.57631654623566,
   "abs_j_max": 4555261.8063862985,
   "tafel_defined_below_400": 1728,
@@ -29,30 +249,8 @@
    "Heyrovsky": 108,
    "Tafel": 0
   },
-  "drc_sum_max_deviation": 1.3835427383757093e-06
- },
- "c": {
-  "converged": 768,
-  "conditions": 768,
-  "order_min": 0.49995626743445704,
-  "order_max": 0.999686396684491,
-  "order_mean_first3_flux": 0.8798602240976025,
-  "order_mean_last3_flux": 0.4999842965349612,
-  "order_0p45_0p55_percent": 73.17708333333333,
-  "qfl_min": 0.4891768318496097,
-  "qfl_max": 1.459757555666718,
-  "iqe_min": 7.169589571360476e-07,
-  "iqe_max": 0.9998055461489426
- },
- "env": {
-  "kinstep": "0.2.0",
-  "git_head": "4d85051",
-  "kinstep_dirty": false,
-  "cpu": "AMD Ryzen 7 2700X Eight-Core Processor",
-  "python": "3.12.3",
-  "numpy": "2.5.4",
-  "scipy": "1.18.1",
-  "mpmath": "1.4.1",
-  "OMP_NUM_THREADS": "1"
+  "drc_sum_max_deviation": 1.3835427383757093e-06,
+  "minus_dlog10j_dpH_min": 0.4425508572028165,
+  "minus_dlog10j_dpH_max": 0.4999993706397088
  }
 }

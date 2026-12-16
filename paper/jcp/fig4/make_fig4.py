@@ -1,17 +1,19 @@
 # -*- coding: utf-8 -*-
-r"""FIG. 4：工况图。(a) 合成氨 T × P；(b) 析氢 U × pH；(c) 光催化 光通量 × 复合系数。
+r"""FIG. 4：工况图。(a) 合成氨 T × P；(b) 析氢 ΔG_H* × U_RHE（pH 0）；(c) 光催化 光通量 × 复合系数。
+另有 (n)：析氢的 Nernst 一致性检验（ΔG_H* = −0.10 eV，pH 0–4 × U_RHE），不出图。
 
 产出（写在本目录）：
-  fig4_maps.npz       三行的网格与各量（键名以 a_/b_/c_ 开头），作图用
-  fig4a_thermal.csv   T, P, 净速率, θ_H*, 空位分数                       （48 × 36 = 1728 行）
-  fig4b_electro.csv   U_RHE, pH, U_SHE, j, log10|j|, θ_H*, |Tafel 斜率|（≥ 400 留空）（48 × 36 = 1728 行）
-  fig4b_drc.csv       U_RHE, pH, 电流对 Volmer、Heyrovsky、Tafel 过渡态的速率控制度、控速步（12 × 9 = 108 行）
-  fig4c_photo.csv     光通量, k_rec, ΔE_qfl, 速率, log10 速率, IQE, 局部级数 （32 × 24 = 768 行）
-  numbers.json        正文 V A–C 引用的统计量
+  fig4_maps.npz              各行的网格与各量（键名以 a_/b_/c_/n_ 开头），作图用
+  fig4a_thermal.csv          T, P, 净速率, θ_H*, 空位分数                         （48 × 36 = 1728 行）
+  fig4b_electro.csv          ΔG_H*, U_RHE, j, log10|j|, θ_H*, |Tafel 斜率|（≥ 400 留空）（48 × 36 = 1728 行）
+  fig4b_electro_drc.csv      抽点的电流对 Volmer、Heyrovsky、Tafel 过渡态的速率控制度、其和、控速步（12 × 9 行）
+  fig4b_pH_check.csv         (n) 的逐点结果，列同上另加 U_SHE；fig4b_pH_check_drc.csv 为其抽点 DRC
+  fig4c_photo.csv            光通量, k_rec, ΔE_qfl, 速率, log10 速率, IQE, 局部级数   （32 × 24 = 768 行）
+  numbers.json               正文 V A–C 引用的统计量
 CSV 为长表：第一行列名，第二行单位；空单元格是该点没有定义的量（不是 0）。
 
-    python paper/jcp/fig4/make_fig4.py            # 三行，约 15 分钟
-    python paper/jcp/fig4/make_fig4.py b          # 只算一行；npz 与 numbers.json 里其余行保持不变
+    python paper/jcp/fig4/make_fig4.py            # 全部四行，约 15 分钟
+    python paper/jcp/fig4/make_fig4.py bn         # 只算其中几行；npz 与 numbers.json 里其余行保持不变
 """
 import csv
 import json
@@ -21,7 +23,7 @@ import time
 import warnings
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from _common import HER_DG, HER_GA, HER_GAMMA, HER_P_H2, HER_T, HER_TEXT, env, u_she   # noqa: E402
+from _common import HER_DG_H, HER_GA, HER_GAMMA, HER_P_H2, HER_T, HER_TEXT, env, her_dg, u_she   # noqa: E402
 
 import numpy as np                                               # noqa: E402
 
@@ -84,39 +86,61 @@ def row_a():
     return dict(T=TS, P=PS, rate=R, thH=TH_H, thV=TH_V)
 
 
-def row_b():
-    """析氢（Volmer、Heyrovsky、Tafel 三步可逆），酸性段 pH 0–4 × 阴极侧电位 −0.40…−0.02 V vs RHE。
-    Tafel 斜率沿 U 方向求。每隔 DRC_STRIDE 个格点另算一次电流的速率控制度，标出控速步。"""
+def her_lines(outer, US, setup, drc_every):
+    """析氢（Volmer、Heyrovsky、Tafel 三步可逆）沿电位 US（V vs RHE）逐条扫描。
+    outer 的每个值由 setup(v) → (ΔG_H*, pH) 给出一条线，沿 U 续算；Tafel 斜率沿 U 求。
+    outer 与 U 的下标都是 drc_every 的倍数时，另算电流对三步过渡态的速率控制度。
+    返回的数组形状为 (len(outer), len(US))。"""
     mech = M.from_text(HER_TEXT)
-    en = energetics_from_arrays(mech, np.array(HER_GA), np.array(HER_DG))
     el = DriverStack([make_driver("electro", U_ref="SHE", gamma_site=HER_GAMMA)])
-    US = np.linspace(-0.40, -0.02, NX)                 # V vs RHE
-    PHS = np.linspace(0.0, 4.0, NY)
-    J, TH, TAF = (np.full((NY, NX), np.nan) for _ in range(3))
-    XJ = np.full((NY, NX, 3), np.nan)                  # 电流对三步过渡态的速率控制度
+    n = (len(outer), len(US))
+    J, TH, TAF = (np.full(n, np.nan) for _ in range(3))
+    XJ = np.full(n + (3,), np.nan)
     bad = []
-    for j, pH in enumerate(PHS):
+    for k, v in enumerate(outer):
+        dGH, pH = setup(v)
+        en = energetics_from_arrays(mech, np.array(HER_GA), np.array(her_dg(dGH)))
+        kw = dict(p_gas={"H2": HER_P_H2}, c_liq={"H+": 10.0 ** (-pH)})
         guess = None
         for i, U in enumerate(US):
             st = dict(T_K=HER_T, U_elec=float(u_she(U, pH)))
-            kw = dict(p_gas={"H2": HER_P_H2}, c_liq={"H+": 10.0 ** (-pH)})
             try:
                 r = steady_state(mech, en, state=st, driver=el, theta_guess=guess,
                                  ladder=("newton",) if guess else ("ode", "newton"),
                                  tol=1e-12, precision="auto", strict_energy=False, **kw)
             except Exception as e:                    # noqa: BLE001
-                bad.append((round(float(U), 3), round(float(pH), 2), type(e).__name__))
+                bad.append((round(float(v), 3), round(float(U), 3), type(e).__name__))
                 guess = None
                 continue
             guess = dict(r.theta)
-            J[j, i], TH[j, i] = r.obs["j_curr"], r.theta["H*"]
-            if j % DRC_STRIDE == 0 and i % DRC_STRIDE == 0:
+            J[k, i], TH[k, i] = r.obs["j_curr"], r.theta["H*"]
+            if k % drc_every == 0 and i % drc_every == 0:
                 d = drc(mech, en, st, driver=el, base=r, delta=1e-3, **kw)
                 r1, r2 = r.rate_net[0], r.rate_net[1]          # 电流 ∝ r1 + r2（每步一个电子）
-                XJ[j, i] = (r1 * d.X_B[:, 0] + r2 * d.X_B[:, 1]) / (r1 + r2)
+                XJ[k, i] = (r1 * d.X_B[:, 0] + r2 * d.X_B[:, 1]) / (r1 + r2)
         with np.errstate(all="ignore"):
-            TAF[j] = 1000.0 * np.asarray(tafel_slope(US, J[j]), float)      # V/dec → mV/dec
+            TAF[k] = 1000.0 * np.asarray(tafel_slope(US, J[k]), float)      # V/dec → mV/dec
+    return J, TH, TAF, XJ, bad
+
+
+def row_b():
+    """析氢图谱：横轴 ΔG_H* −0.40…+0.40 eV，纵轴 U −0.40…−0.02 V vs RHE，pH 0。
+    三步的反应自由能都由 ΔG_H* 推出，每个点上总反应的 ΔG 都是 0；能垒固定，不随 ΔG_H* 变。"""
+    DG = np.linspace(-0.40, 0.40, NX)
+    US = np.linspace(-0.40, -0.02, NY)
+    J, TH, TAF, XJ, bad = her_lines(DG, US, lambda v: (v, 0.0), DRC_STRIDE)
     failed("(b)", bad)
+    t = lambda a: np.swapaxes(a, 0, 1)                 # 存成 [U 下标, ΔG_H* 下标]，与其余各行一样 y 在前
+    return dict(dGH=DG, U=US, j=t(J), thH=t(TH), tafel=t(TAF), xV=t(XJ[..., 0]), xH=t(XJ[..., 1]), xT=t(XJ[..., 2]))
+
+
+def row_n():
+    """Nernst 一致性检验：ΔG_H* = −0.10 eV，pH 0–4 × U −0.40…−0.02 V vs RHE。
+    按 RHE 标度、只走 H⁺ 机理时，结果应与 pH 无关；不出图，只存数据和统计。"""
+    PHS = np.linspace(0.0, 4.0, NY)
+    US = np.linspace(-0.40, -0.02, NX)
+    J, TH, TAF, XJ, bad = her_lines(PHS, US, lambda v: (HER_DG_H, v), DRC_STRIDE)
+    failed("(n)", bad)
     return dict(U=US, pH=PHS, j=J, thH=TH, tafel=TAF, xV=XJ[..., 0], xH=XJ[..., 1], xT=XJ[..., 2])
 
 
@@ -164,35 +188,46 @@ def write_csv(name, names, units, x, y, cols):
                            + ["" if not np.isfinite(c[j, i]) else "%.6e" % c[j, i] for c in cols])
 
 
+def write_her(stem, xname, xunit, yname, yunit, x, y, d, extra=()):
+    """析氢一行的两份长表：逐点的电流、覆盖度、Tafel 斜率；抽点的速率控制度与控速步。"""
+    with np.errstate(all="ignore"):
+        lj = np.log10(np.abs(d["j"]))
+        taf = np.where(np.abs(d["tafel"]) < TAFEL_MAX, np.abs(d["tafel"]), np.nan)
+    write_csv(stem + ".csv", [xname, yname] + [e[0] for e in extra] + ["j", "log10|j|", "theta_H*", "Tafel slope |dU/dlog|j||"],
+              [xunit, yunit] + [e[1] for e in extra] + ["A m^-2", "log10(A m^-2)", "", "mV dec^-1"], x, y,
+              [e[2] for e in extra] + [d["j"], lj, d["thH"], taf])
+    with open(os.path.join(HERE, stem + "_drc.csv"), "w", newline="", encoding="utf-8") as fh:
+        w = csv.writer(fh, lineterminator="\n")
+        w.writerow([xname, yname, "X_Volmer", "X_Heyrovsky", "X_Tafel", "sum", "rate-controlling step"])
+        w.writerow([xunit, yunit, "", "", "", "", ""])
+        for j in range(0, len(y), DRC_STRIDE):
+            for i in range(0, len(x), DRC_STRIDE):
+                v = [d["xV"][j, i], d["xH"][j, i], d["xT"][j, i]]
+                ok = np.all(np.isfinite(v))
+                w.writerow(["%.6e" % x[i], "%.6e" % y[j]] + ["%.6e" % s for s in v] + ["%.6e" % sum(v)]
+                           + [STEPS[int(np.argmax(v))] if ok else ""])
+
+
 def save(rows):
-    keys = {"a": ("T", "P", "rate", "thH", "thV"), "b": ("U", "pH", "j", "thH", "tafel", "xV", "xH", "xT"),
-            "c": ("flux", "krec", "qfl", "rate", "iqe", "order")}
-    old = dict(np.load(os.path.join(HERE, "fig4_maps.npz"))) if os.path.exists(os.path.join(HERE, "fig4_maps.npz")) else {}
+    keys = {"a": ("T", "P", "rate", "thH", "thV"), "b": ("dGH", "U", "j", "thH", "tafel", "xV", "xH", "xT"),
+            "c": ("flux", "krec", "qfl", "rate", "iqe", "order"), "n": ("U", "pH", "j", "thH", "tafel", "xV", "xH", "xT")}
+    fn = os.path.join(HERE, "fig4_maps.npz")
+    old = dict(np.load(fn)) if os.path.exists(fn) else {}
     for r, d in rows.items():
+        old = {k: v for k, v in old.items() if not k.startswith(r + "_")}     # 重算的行整行替换
         old.update({"%s_%s" % (r, k): d[k] for k in keys[r]})
-    np.savez_compressed(os.path.join(HERE, "fig4_maps.npz"), **old)
+    np.savez_compressed(fn, **old)
     if "a" in rows:
         a = rows["a"]
         write_csv("fig4a_thermal.csv", ["T", "P", "net rate", "theta_H*", "free sites"],
                   ["K", "bar", "s^-1 site^-1", "", ""], a["T"], a["P"], [a["rate"], a["thH"], a["thV"]])
     if "b" in rows:
         b = rows["b"]
-        with np.errstate(all="ignore"):
-            lj = np.log10(np.abs(b["j"]))
-            taf = np.where(np.abs(b["tafel"]) < TAFEL_MAX, np.abs(b["tafel"]), np.nan)
-        ush = u_she(b["U"][None, :], b["pH"][:, None])
-        write_csv("fig4b_electro.csv", ["U", "pH", "U_SHE", "j", "log10|j|", "theta_H*", "Tafel slope |dU/dlog|j||"],
-                  ["V vs RHE", "", "V vs SHE", "A m^-2", "log10(A m^-2)", "", "mV dec^-1"], b["U"], b["pH"],
-                  [ush, b["j"], lj, b["thH"], taf])
-        with open(os.path.join(HERE, "fig4b_drc.csv"), "w", newline="", encoding="utf-8") as fh:
-            w = csv.writer(fh, lineterminator="\n")
-            w.writerow(["U", "pH", "X_Volmer", "X_Heyrovsky", "X_Tafel", "rate-controlling step"])
-            w.writerow(["V vs RHE", "", "", "", "", ""])
-            for j in range(0, len(b["pH"]), DRC_STRIDE):
-                for i in range(0, len(b["U"]), DRC_STRIDE):
-                    x = [b["xV"][j, i], b["xH"][j, i], b["xT"][j, i]]
-                    w.writerow(["%.6e" % b["U"][i], "%.6e" % b["pH"][j]] + ["%.6e" % v for v in x]
-                               + [STEPS[int(np.nanargmax(x))] if np.all(np.isfinite(x)) else ""])
+        write_her("fig4b_electro", "dG_H*", "eV", "U", "V vs RHE (pH 0)", b["dGH"], b["U"], b)
+    if "n" in rows:
+        n = rows["n"]
+        write_her("fig4b_pH_check", "U", "V vs RHE", "pH", "", n["U"], n["pH"], n,
+                  extra=[("U_SHE", "V vs SHE", u_she(n["U"][None, :], n["pH"][:, None]))])
     if "c" in rows:
         c = rows["c"]
         with np.errstate(all="ignore"):
@@ -213,6 +248,30 @@ def numbers_a(a):
 
 
 def numbers_b(b):
+    out = her_stats(b)
+    # 控速步沿 ΔG_H* 的分区：抽点的每一列（固定 ΔG_H*）列出沿 U 出现的控速步
+    X = np.stack([b["xV"], b["xH"], b["xT"]], axis=-1)
+    zones = []
+    for i in range(0, len(b["dGH"]), DRC_STRIDE):
+        col = [STEPS[int(np.argmax(X[j, i]))] for j in range(0, len(b["U"]), DRC_STRIDE) if np.all(np.isfinite(X[j, i]))]
+        zones.append(dict(dG_H=float(b["dGH"][i]), steps_from_most_cathodic=col))
+    out["rate_controlling_by_dG_H"] = zones
+    # 能垒固定、Tafel 步反应自由能 −2ΔG_H* 随轴变：ΔG_H* < −(0.75/2) eV 时 Tafel 步的逆向能垒为负
+    neg = b["dGH"] < -HER_GA[2] / 2.0
+    out["dG_H_columns_with_negative_reverse_Tafel_barrier"] = [float(v) for v in b["dGH"][neg]]
+    return out
+
+
+def numbers_n(n):
+    out = her_stats(n)
+    with np.errstate(all="ignore"):
+        lj = np.log10(np.abs(n["j"]))
+    order = -np.diff(lj, axis=0) / np.diff(n["pH"])[:, None]      # −d log|j| / d pH，固定 U_RHE
+    out["minus_dlog10j_dpH_min"], out["minus_dlog10j_dpH_max"] = float(np.nanmin(order)), float(np.nanmax(order))
+    return out
+
+
+def her_stats(b):
     T = np.abs(b["tafel"])
     ok = np.isfinite(T) & (T < TAFEL_MAX)
     q1, med, q3 = np.percentile(T[ok], [25, 50, 75])
@@ -242,14 +301,15 @@ def numbers_c(c):
 
 
 if __name__ == "__main__":
-    which = sys.argv[1] if len(sys.argv) > 1 else "abc"
+    which = sys.argv[1] if len(sys.argv) > 1 else "abcn"
     fn_json = os.path.join(HERE, "numbers.json")
     out = {}
     if os.path.exists(fn_json):
         with open(fn_json, encoding="utf-8") as fh:
             out = json.load(fh)
     rows = {}
-    for key, fn, stats in (("a", row_a, numbers_a), ("b", row_b, numbers_b), ("c", row_c, numbers_c)):
+    for key, fn, stats in (("a", row_a, numbers_a), ("b", row_b, numbers_b), ("c", row_c, numbers_c),
+                           ("n", row_n, numbers_n)):
         if key in which:
             t0 = time.time()
             rows[key] = fn()
