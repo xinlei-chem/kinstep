@@ -313,12 +313,13 @@ def photo_steady(mech, en, state, p_gas=None, c_liq=None, drivers=None,
     就得自己拿前因子、气相/液相活度、通量投影…… 任何一处与内核不一致都**不会报错**，
     只会悄悄给出一个看着合理的 ΔE_qfl。⇒ 外层迭代，**内核算速率，driver 只改能量**。
 
-    收敛性：`R_rec(x) + R_surf(x)` 对 x 单调增（复合随分裂增大；界面消耗也是），
-    所以根唯一；用二分法定位、再带阻尼更新，不依赖初值。
+    在总消耗随 x 单调增加、且根在分裂上限以内时，括号内的根唯一。
+    外层用双精度 Brent 法。precision 和 dps 作用于给定分裂下的内层稳态。
+    内层在重试后仍未收敛，或高精度净通量仍不守恒时，抛出 SolverError。
     """
     import numpy as _np
     from ..driver import DriverStack, make_driver
-    from ..solve import steady_state
+    from ..solve import SolverError, steady_state
     from ..units import K_B_EV
 
     ph = None
@@ -353,7 +354,7 @@ def photo_steady(mech, en, state, p_gas=None, c_liq=None, drivers=None,
     def recomb(x):
         return ph._recomb(x, k_bi, k_srh, f, weight_ratio, n1_over_n0, p1_over_p0)
 
-    def solve_at(x, guess=None):
+    def solve_at(x, guess=None, **options):
         st = dict(state)
         st["photo_carrier_mode"] = "given_qfl"
         st["qfl_split_eV"] = x * kT
@@ -361,12 +362,40 @@ def photo_steady(mech, en, state, p_gas=None, c_liq=None, drivers=None,
                             driver=DriverStack(stack, warn_order=False),
                             p_gas=p_gas, c_liq=c_liq, theta_guess=guess,
                             ladder=("newton",) if guess else ("ode", "newton"),
-                            strict_energy=False, **kw)
+                            strict_energy=False, **dict(kw, **options))
 
     def drain_at(x, guess=None):
         r = solve_at(x, guess)
-        if not r.converged:
+        if not r.converged and guess:
             r = solve_at(x, None)
+        if not r.converged:
+            # A stiff dark-state ODE can return a coverage at the logarithmic
+            # floor. Start Newton inside each site's simplex before bracketing.
+            from collections import Counter
+            sites = {s: mech.species[s].site for s in mech.surface_species}
+            counts = Counter(sites.values())
+            interior = {s: 1.0 / (1 + counts[v]) for s, v in sites.items()}
+            r = solve_at(x, interior)
+        require_hp = kw.get("precision") == "high"
+        if (kw.get("precision") == "auto" and r.converged and r.precision == "high"
+                and not r.flux_check(mech)[0]):
+            # Stage 4 scales its residual by gross forward flux. Near equilibrium
+            # this can certify accurate coverages before the net drain is resolved.
+            idx = [mech.species_order.index(s) for s in mech.surface_species]
+            stoich = abs(np.asarray(mech.nu)[:, idx].T)
+            gross = stoich @ abs(r.rate_fwd)
+            net = stoich @ abs(r.rate_net)
+            nz = (gross > 0) & (net > 0) & np.isfinite(gross) & np.isfinite(net)
+            lost = max(np.log10(gross[nz]) - np.log10(net[nz]), default=0)
+            # 12 digits for the flux check, 12 for the HP stopping rule, 2 guard digits.
+            digits = max(r.hp.dps + 12, int(np.ceil(lost)) + 26)
+            r = solve_at(x, dict(r.theta), precision="high", dps=digits)
+            require_hp = True
+        if (not r.converged or not np.all(np.isfinite(r.rate_net))
+                or (require_hp and r.precision != "high")
+                or (r.precision == "high" and not r.flux_check(mech)[0])):
+            raise SolverError("The inner surface steady state did not resolve the net flux "
+                              "at qfl_split_eV=%g; cannot bracket the carrier balance." % (x*kT))
         return carrier_budget(mech, r.rate_net, mode)["drain"], r
 
     def summary(x, res, n_iter):

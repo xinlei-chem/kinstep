@@ -70,7 +70,7 @@ else
 fi
 echo
 echo "══ ② 数值回归（对真值逐数字）══"
-for t in t3b_prefix t4_test t5_koper_cv t6_steady t7_catkinas_401 t8_drc t9_scan t10_thermo t11_highprec t12_photo t13_sono t9b_flow t14_templates t15_nl t16_i18n t17_field t18_entropy t19_admittance t20_no_mpmath t21_double_layer; do
+for t in t3b_prefix t4_test t5_koper_cv t6_steady t7_catkinas_401 t8_drc t9_scan t10_thermo t11_highprec t12_photo t13_sono t9b_flow t14_templates t15_nl t16_i18n t17_field t18_entropy t19_admittance t20_no_mpmath t21_double_layer t22_photo_reference; do
     log="$TMP/$t.log"
     # ★ 只看 exit code 不够：测试脚本会打印 ❌ 但照样 exit 0（静默失败）。
     #   实测教训：T5 的右端相对差从 2.4e-15 退化到 2.6e-06，exit code 全程是 0。
