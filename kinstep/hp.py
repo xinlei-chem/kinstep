@@ -435,30 +435,17 @@ def _solve_hp(mp, mech, Ga_fwd, dG_rxn, T_K, p_gas, c_liq, A_pre, prefactor,
                "收敛判据 ‖F‖∞ ≤ 1e-%d（缩放残差）" % (int(dps) - int(tol_exp))])
 
 
-def needs_high_precision(res, omz_floor: float = 1e-10,
-                         flux_floor: float = 1e-6) -> Tuple[bool, List[str]]:
-    """判断一个 double 解是否该升到高精度。返回 (要不要, 原因列表)。
-
-    两条触发条件，都是**测出来的**而不是猜的：
-      ① 某个可逆步的 `1−z` 下溢为 0，或小于 `omz_floor`
-         ⇒ 该步净速率的相对精度 ≈ eps/(1−z) 已不可用；
-      ② `flux_fix > flux_floor` —— 通量投影改动过大，说明原始解的通量严重不自洽。
+def needs_high_precision(res, *, flux_floor: float = 1e-6) -> Tuple[bool, List[str]]:
+    """若通量投影相对改动超过 flux_floor 或完整缩放残差的无穷范数超过 1e-11，
+    用高精度重解。返回是否升级和所有满足的判据。
     """
     why = []
-    for i, z in enumerate(np.asarray(res.zrev, float)):
-        omz = 1.0 - z
-        if omz <= 0.0:
-            why.append(_t("第%d步 1−z 下溢为 0", "step %d: 1-z underflows to 0") % (i + 1))
-        elif omz < omz_floor:
-            why.append(_t("第%d步 1−z = %.2e < %.0e（净速率相对精度仅 %.1e）",
-                          "step %d: 1-z = %.2e < %.0e (net-rate relative precision only %.1e)")
-                       % (i + 1, omz, omz_floor, 1e-16 / omz))
     fx = float(getattr(res, "flux_fix", 0.0))
     if fx > flux_floor:
         why.append(_t("通量投影改动 %.2e > %.0e（原始解通量严重不自洽）",
                       "flux projection moved the rates by %.2e > %.0e "
                       "(raw fluxes badly inconsistent)") % (fx, flux_floor))
-    # ★ T9b 收尾加的第三条：**气相物料平衡的相消**也会把残差卡住。
+    # 完整残差包含表面方程以外的气相物料平衡。
     #   实测高温低压角：表面残差 1e-15、位点守恒 0，而**气相 2e-11 ~ 3e-11** ——
     #   `prod + k_flow·(p_in − p) = 0` 两项相消，double 下就是降不到 1e-11。
     #   所以那批点「解其实是对的，只是判据判它没收敛」。

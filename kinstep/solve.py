@@ -571,9 +571,7 @@ class SteadyResult:
         for sid, omz, rel, dig in self.precision_table():
             if rel > want_rel:
                 if omz <= 0:
-                    how = t("1−z 下溢为 0，净速率完全无法由 (1−z) 得到",
-                            "1-z underflowed to 0, so the net rate cannot be obtained "
-                            "from (1-z) at all")
+                    how = t("1−z = %.3e" % omz, "1-z = %.3e" % omz)
                 else:
                     how = t("1−z = %.3e ⇒ 自身只能算到 %.1e 的相对精度（约 %d 位有效数字）"
                             % (omz, rel, dig),
@@ -950,8 +948,7 @@ def steady_state(mech: Mechanism, en: Energetics, state: Dict = None,
                  tol: float = 1e-10, max_iter: int = 200,
                  precision: str = "double", dps: int = 50,
                  flow: "FlowReactor" = None,
-                 omz_floor: float = None,
-                 strict_energy: bool = True, verbose: bool = False) -> SteadyResult:
+                 *, strict_energy: bool = True, verbose: bool = False) -> SteadyResult:
     """求稳态覆盖度与各步速率。
 
     求解是**阶梯**不是单一算法（CATKINAS 的 log 也是这么走的）：
@@ -971,10 +968,10 @@ def steady_state(mech: Mechanism, en: Energetics, state: Dict = None,
     flow : 给了就是**流动反应器（CSTR）**：气相分压也成为未知数，
         多出 n_gas 个物料平衡方程（见 `FlowReactor`）。不给 = 微分反应器，
         气相活度由 `p_gas` 固定。
-    precision : 求解阶梯的**第三级**（T11 加）
+    precision : 第四阶段（高精度重解）的选择
         'double' —— 只用双精度（默认，最快）
         'auto'   —— 先 double，再用 `hp.needs_high_precision()` 判断；
-                    判定不足 ⇒ **自动升到高精度重解**
+                    通量投影相对改动 > 1e-6 或完整缩放残差无穷范数 > 1e-11 时升级。
         'high'   —— 直接高精度
         后两种在需要高精度而没装 mpmath 时抛 `hp.HighPrecisionUnavailable`，
         不退回 double（那些点上 double 的净速率不可信）。
@@ -998,7 +995,7 @@ def steady_state(mech: Mechanism, en: Energetics, state: Dict = None,
             mech, en, state, driver, theta_guess,
             dict(p_gas=p_gas, c_liq=c_liq, ladder=ladder, t_ode=t_ode, ode_stages=ode_stages,
                  ode_budget_s=ode_budget_s, tol=tol, max_iter=max_iter, precision=precision,
-                 dps=dps, flow=flow, omz_floor=omz_floor, strict_energy=strict_energy,
+                 dps=dps, flow=flow, strict_energy=strict_energy,
                  verbose=verbose))
     T_K = float(state["T_K"])
     surf = mech.surface_species
@@ -1286,8 +1283,7 @@ def steady_state(mech: Mechanism, en: Energetics, state: Dict = None,
         from . import hp as _hp
         need, why = (True, [_t("precision='high'，直接走高精度", "precision='high' requested")]) \
             if precision == "high" \
-            else _hp.needs_high_precision(res, **(
-                {} if omz_floor is None else dict(omz_floor=omz_floor)))
+            else _hp.needs_high_precision(res)
         # ★ 2026-10-23（T9b 收尾）：高精度后端**现在支持流动反应器**了。
         #   在此之前它的方程组里没有气相未知数，若放它跑会**静默地解一个不含流动的问题**
         #   —— 表面上「升级成功、精度更高」，实则换了题。当时的做法是明确拒绝；

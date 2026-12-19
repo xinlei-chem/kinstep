@@ -5,12 +5,13 @@ r"""T20 验证：没装 mpmath 时，需要高精度的求解必须报错，不�
 再导入 kinstep，模拟只装了 numpy + scipy 的环境。所以有没有真装 mpmath，本套都照跑。
 
 ① precision='high'：抛 HighPrecisionUnavailable，信息里写明 pip install mpmath。
-② precision='auto' 且判定 double 不够（1−z 低于 double 地板）：同样报错。
+② precision='auto' 且通量投影相对改动超过阈值：同样报错。
 ③ 不需要高精度时照常能跑：'double' 不碰 mpmath；'auto' 判定 double 够用就直接返回。
 ④ 扫描遇到它整个停下，不把它当成"该点没收敛"吞掉。
 """
 import sys
 import warnings
+from types import SimpleNamespace
 
 sys.modules["mpmath"] = None            # 必须在导入 kinstep 之前
 import numpy as np                      # noqa: E402
@@ -73,7 +74,15 @@ expect_hpu("电化学算例（HER, U=-0.20 V）",
                                 precision="high", strict_energy=False))
 
 print("\n══ ② precision='auto' 判定 double 不够 ══")
-expect_hpu("Ga2=1.5 eV（1−z 低于 double 地板）",
+# A reversible step can run backwards (z > 1) or reach equilibrium (z = 1).
+probe = SimpleNamespace(zrev=np.array([2.0, 1.0, np.nextafter(1.0, 0.0)]),
+                        flux_fix=1e-6, residual_full=np.array([-1e-11]))
+ok("双判据恰等于阈值时保持 double", hp.needs_high_precision(probe) == (False, []))
+probe.residual_full[0] = -2e-11
+ok("完整残差单独超限时升级", hp.needs_high_precision(probe)[0])
+probe.flux_fix = 2e-6
+ok("两项都超限时分别记录原因", len(hp.needs_high_precision(probe)[1]) == 2)
+expect_hpu("Ga2=1.5 eV（通量投影改动超限）",
            lambda: steady_state(MECH, en(1.5), precision="auto", **KW))
 
 print("\n══ ③ 不需要高精度时照常能跑 ══")

@@ -10,8 +10,10 @@ r"""FIG. 2：与 CATKINAS 合成氨描述符扫描（401 个工况，673 K）的
 
 产出（写在本目录）：
   fig2_data.npz   E1, r_double, r_auto, ref, theta_auto, ref_y, hp（FIG. 2 a、b 的全部绘图列）
-  numbers.json    上述各处引用的数，附运行环境与计时
+  numbers.json    上述各处引用的数，附运行环境与计时。当前 TABLE S7 给出 double 和 auto 两行。
   routes.log      仅 --routes：三种能量输入口径各自的 stage 4 工况数与偏差（SI TABLE S2）
+
+旧 TABLE S7 四行的复算数据在 table_S7_8c131ee.tsv。复现方法是在版本 8c131ee 运行下列主命令。
 
     python paper/jcp/fig2/make_fig2.py            # 主运行，约 1 分钟
     python paper/jcp/fig2/make_fig2.py --routes   # SI TABLE S2 的三种口径
@@ -55,10 +57,9 @@ def scaling(off_Ga, off_dG):
     return from_table(MECH, TAB, desc_names=["E_N"], offset_Ga=off_Ga, offset_dG=off_dG)
 
 
-def run_scan(sc, precision, omz_floor=None):
+def run_scan(sc, precision):
     t0 = time.perf_counter()
-    r = scan(MECH, sc, dict(T_K=T_EQ), [E1], p_gas=P, A_pre=A_PRE, precision=precision, dps=60,
-             omz_floor=omz_floor)
+    r = scan(MECH, sc, dict(T_K=T_EQ), [E1], p_gas=P, A_pre=A_PRE, precision=precision, dps=60)
     return r, time.perf_counter() - t0
 
 
@@ -134,7 +135,7 @@ def main():
     sc = scaling(off_Ga, off_dG)
 
     r_d, t_d = run_scan(sc, "double")
-    r_a, t_a = run_scan(sc, "auto")                     # 默认阈值 omz_floor = 1e-10
+    r_a, t_a = run_scan(sc, "auto")
     rss_scan = peak_rss_mb()                            # 两次正式扫描之后、其余计算之前
     hp = r_a.precision == "high"
     rd, ra = rel(r_d, R), rel(r_a, R)
@@ -144,12 +145,8 @@ def main():
     np.savez(os.path.join(HERE, "fig2_data.npz"), E1=E1, r_double=r_d.rate_of(-1), r_auto=r_a.rate_of(-1),
              ref=R, theta_auto=th, ref_y=Y[:, :4], hp=hp)
 
-    s7 = [dict(threshold="none (double)", n_stage4=0, max_rel_dev=float(rd.max()), wall_s=t_d),
-          dict(threshold=1e-10, n_stage4=int(hp.sum()), max_rel_dev=float(ra.max()), wall_s=t_a)]
-    for fl in (1e-8, 1e-12):                            # 阈值不同必须另解一遍
-        r, t = run_scan(sc, "auto", omz_floor=fl)
-        s7.append(dict(threshold=fl, n_stage4=int((r.precision == "high").sum()), max_rel_dev=float(rel(r, R).max()),
-                       wall_s=t))
+    s7 = [dict(precision="double", n_stage4=0, max_rel_dev=float(rd.max()), wall_s=t_d),
+          dict(precision="auto", n_stage4=int(hp.sum()), max_rel_dev=float(ra.max()), wall_s=t_a)]
     out = dict(
         ref_source=src, route="scaling + BEP, entropy from thermochemistry (entropy_offsets, F_CATKINAS)",
         n_conditions=len(E1), all_converged_double=bool(r_d.converged.all()), all_converged_auto=bool(r_a.converged.all()),
@@ -171,7 +168,7 @@ def main():
         if k not in ("table_S7", "table_III", "entropy_input_check", "env"):
             print("%-34s %s" % (k, v))
     for row in s7:
-        print("  S7  %-14s stage4 %3d  max dev %.4e  %.2f s" % (row["threshold"], row["n_stage4"], row["max_rel_dev"],
+        print("  S7  %-14s stage4 %3d  max dev %.4e  %.2f s" % (row["precision"], row["n_stage4"], row["max_rel_dev"],
                                                                  row["wall_s"]))
     tIII = out["table_III"]
     print("  TABLE III  coverage %.3e  Z %.3e  net rate %.3e  flow median %.3e (%s, %.1f s)"

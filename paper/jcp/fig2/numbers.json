@@ -23,34 +23,22 @@
  "max_rel_dev_auto": 2.992477377006253e-09,
  "E1_at_max_auto": 1.110000000000003,
  "max_rel_dev_coverage_auto": 2.4534669851306035e-09,
- "wall_double_s": 1.2512687733396888,
- "wall_auto_s": 3.879997224546969,
- "descriptor_scan_peak_rss_MB": 81.48828125,
+ "wall_double_s": 1.1213548360392451,
+ "wall_auto_s": 3.6373152676969767,
+ "descriptor_scan_peak_rss_MB": 81.55859375,
  "peak_rss_definition": "maximum resident set size of the Python process (imports included) after the double and auto scans",
  "table_S7": [
   {
-   "threshold": "none (double)",
+   "precision": "double",
    "n_stage4": 0,
    "max_rel_dev": 0.033331264240977765,
-   "wall_s": 1.2512687733396888
+   "wall_s": 1.1213548360392451
   },
   {
-   "threshold": 1e-10,
+   "precision": "auto",
    "n_stage4": 234,
    "max_rel_dev": 2.992477377006253e-09,
-   "wall_s": 3.879997224546969
-  },
-  {
-   "threshold": 1e-08,
-   "n_stage4": 264,
-   "max_rel_dev": 2.992477377006253e-09,
-   "wall_s": 4.318080606870353
-  },
-  {
-   "threshold": 1e-12,
-   "n_stage4": 234,
-   "max_rel_dev": 2.992477377006253e-09,
-   "wall_s": 3.753798510879278
+   "wall_s": 3.6373152676969767
   }
  ],
  "table_III": {
@@ -76,8 +64,8 @@
    "statistic": "median",
    "max": 1.702e-10,
    "converged": "315/315",
-   "wall_s": 7.8,
-   "peak_rss_MB": 84.1796875,
+   "wall_s": 7.4,
+   "peak_rss_MB": 84.04296875,
    "definition": "|p_out,KinSTEP / y_CATKINAS − 1| over converged conditions × 3 gases (H2, N2, NH3); y = CATKINAS map 'y' columns 5–7; computed by tests/t9b_flow.py from the reference free energies of each condition (a separate case from the descriptor scan); wall_s = steady-state loop as timed inside t9b_flow.py; peak_rss_MB = maximum resident set size of that process"
   }
  },
@@ -103,8 +91,8 @@
  },
  "env": {
   "kinstep": "0.2.0",
-  "git_head": "b2a9934",
-  "kinstep_dirty": false,
+  "git_head": "8c131ee",
+  "kinstep_dirty": true,
   "cpu": "AMD Ryzen 7 2700X Eight-Core Processor",
   "python": "3.12.3",
   "numpy": "2.5.4",

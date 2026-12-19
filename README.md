@@ -111,7 +111,7 @@ quasi-equilibrated steps. We measured where the limit actually is:
 (4) arbitrary-precision Newton (mpmath, triggered automatically) -> 1-z actually resolved
 ```
 
-`precision="auto"` decides for itself whether to escalate and records the reason in `notes`.
+`precision="auto"` escalates when the relative flux-projection correction exceeds 1e-6 or the infinity norm of the full scaled residual exceeds 1e-11. It records each triggered criterion in `notes`.
 
 ---
 

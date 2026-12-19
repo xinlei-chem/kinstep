@@ -4,6 +4,11 @@ All notable changes to KinSTEP are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+- Automatic stage-4 refinement now uses the relative flux-projection correction
+  and the full scaled residual. The 401-point ammonia scan still refines 234 points.
+
 ## [0.2.0] - 2026-12-17
 
 ### Fixed
@@ -86,9 +91,8 @@ All notable changes to KinSTEP are recorded here. The format follows
 
 - `rate_constants()` now runs through the same compiled path as the solver (`compile_rates` +
   `apply_state`) instead of a separate copy of the same arithmetic.
-- **`mpmath` is now a required dependency.** The default `precision="auto"` escalates to arbitrary
-  precision whenever `1 − z` falls below the double-precision floor, which the bundled ammonia
-  volcano and flow-reactor examples need, so a plain `pip install kinstep` must bring it in. The
+- **`mpmath` is now a required dependency.** The bundled ammonia volcano and flow-reactor
+  examples use arbitrary precision, so a plain `pip install kinstep` must bring it in. The
   `highprec` extra is removed; `all` now only adds `matplotlib`. The regression suite checks the
   required dependencies first and no longer relaxes its thresholds when `mpmath` is absent.
 - The manuscript and Supplementary Information sources (`paper/manuscript.md`, `paper/SI.md`), the

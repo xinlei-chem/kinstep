@@ -123,7 +123,7 @@ class ScanResult:
 
 
 def _solve_one(mech, sc, desc, state, driver, p_gas, c_liq, guess, tol,
-               precision, dps, A_pre=None, omz_floor=None):
+               precision, dps, A_pre=None):
     # ★ 2026-10-22（T9 抓到）：初版这里写死 `A_pre=None`，**让 scan() 的 A_pre 参数形同虚设**。
     #   症状极其隐蔽：能量层对到 7.1e-15，可速率整体差 2.249e-08 ——
     #   因为速率 ∝ 前因子，而默认前因子 k_BT/h 与 CATKINAS 的老常数差 2e-8。
@@ -131,7 +131,7 @@ def _solve_one(mech, sc, desc, state, driver, p_gas, c_liq, guess, tol,
     Ga, dG = sc.energies(desc)
     en = energetics_from_arrays(mech, Ga, dG, A_pre=A_pre)
     kw = dict(state=state, driver=driver, p_gas=p_gas, c_liq=c_liq, tol=tol,
-              precision=precision, dps=dps, omz_floor=omz_floor,
+              precision=precision, dps=dps,
               strict_energy=False)
     for lad, g in ((("newton",), guess), (("ode", "newton"), None)):
         if lad == ("newton",) and g is None:
@@ -152,8 +152,7 @@ def scan(mech: Mechanism, sc: ScalingModel, state: Dict,
          desc_axes: Sequence[Sequence[float]], driver: DriverStack = None,
          p_gas: Dict = None, c_liq: Dict = None, A_pre: float = None,
          tol: float = 1e-12, precision: str = "auto", dps: int = 50,
-         omz_floor: float = None,
-         verbose: bool = False) -> ScanResult:
+         *, verbose: bool = False) -> ScanResult:
     """1D 或 2D 描述符扫描。`desc_axes` 给每个描述符的取值序列。
 
     返回 `ScanResult`。顺序一律**从网格中心向外续算**（理由见模块 docstring）。
@@ -193,7 +192,7 @@ def scan(mech: Mechanism, sc: ScalingModel, state: Dict,
     if len(axes) == 1:
         mid = shape[0] // 2
         r0 = _solve_one(mech, sc, axes[0][mid], state, driver, p_gas, c_liq,
-                        None, tol, precision, dps, A_pre, omz_floor)
+                        None, tol, precision, dps, A_pre)
         if r0 is None:
             raise ScanError("网格中心点就解不出来 —— 先查 scaling 系数与工况")
         store((mid,), r0)
@@ -201,7 +200,7 @@ def scan(mech: Mechanism, sc: ScalingModel, state: Dict,
             g = dict(r0.theta); i = mid + d
             while 0 <= i < shape[0]:
                 r = _solve_one(mech, sc, axes[0][i], state, driver, p_gas, c_liq,
-                               g, tol, precision, dps, A_pre, omz_floor)
+                               g, tol, precision, dps, A_pre)
                 if r is None:
                     g = None
                 else:
@@ -211,7 +210,7 @@ def scan(mech: Mechanism, sc: ScalingModel, state: Dict,
     else:
         mi, mj = shape[0] // 2, shape[1] // 2
         r0 = _solve_one(mech, sc, [axes[0][mi], axes[1][mj]], state, driver,
-                        p_gas, c_liq, None, tol, precision, dps, A_pre, omz_floor)
+                        p_gas, c_liq, None, tol, precision, dps, A_pre)
         if r0 is None:
             raise ScanError("网格中心点就解不出来 —— 先查 scaling 系数与工况")
         store((mi, mj), r0)
@@ -221,7 +220,7 @@ def scan(mech: Mechanism, sc: ScalingModel, state: Dict,
             g = dict(r0.theta); j = mj + d
             while 0 <= j < shape[1]:
                 r = _solve_one(mech, sc, [axes[0][mi], axes[1][j]], state, driver,
-                               p_gas, c_liq, g, tol, precision, dps, A_pre, omz_floor)
+                               p_gas, c_liq, g, tol, precision, dps, A_pre)
                 if r is None:
                     g = None
                 else:
