@@ -70,6 +70,42 @@ def base_state(flux, **kw):
               photo_carrier_mode="steady_carrier")
     st.update(kw); return st
 
+
+def test_srh_defaults():
+    """The equal-weight, trap-free default reproduces Eq. 12 point by point."""
+    ph = make_driver("photo")
+    for f in (0.0, 0.2, 0.5, 0.8, 1.0):
+        for x in (0.0, 1e-14, 0.01, 1.0, 12.5, 100.0, 700.0):
+            delta = np.expm1(x)
+            expected = 1e-17 * delta + 1e-9 * delta / (np.exp(f*x) + np.exp((1-f)*x))
+            assert ph._recomb(x, 1e-17, 1e-9, f) == expected, (x, f)
+
+
+def test_srh_n_type_low_injection():
+    """Fixed majority density: the minority excess, p₀ expm1(x), sets the SRH rate."""
+    n0, p0, tau_p, tau_n = 1.0, 1e-9, 2.0, 5.0
+    n1, p1 = 1e-3, 1e-6
+    k_srh = p0/tau_p
+    rho, a, b = p0*tau_n/(n0*tau_p), n1/n0, p1/p0
+    ph = make_driver("photo")
+    for x in (0.01, 0.5, 2.0, 4.0, 6.0):
+        rate = ph._recomb(x, 0.0, k_srh, 0.0, rho, a, b)
+        numerator = n0*p0*np.expm1(x)
+        majority = tau_p*(n0+n1) + tau_n*p1
+        np.testing.assert_allclose(rate, numerator/(majority + tau_n*p0*np.exp(x)), rtol=1e-14, atol=0)
+        np.testing.assert_allclose(rate/np.expm1(x), n0*p0/majority, rtol=1.1e-6, atol=0)
+    st = base_state(1e11, qfl_frac_n=0.0, recomb_rate_const=0.0, recomb_srh_const=k_srh,
+                    srh_weight_ratio=rho, srh_n1_over_n0=a, srh_p1_over_p0=b)
+    _, x, info = photo_steady(mech, en, st, p_gas=PG, c_liq=CL)
+    assert info["converged"] and x > 0
+    np.testing.assert_allclose(info["R_rec"], n0*p0*np.expm1(x)/(majority + tau_n*p0*np.exp(x)),
+                               rtol=1e-14, atol=0)
+    np.testing.assert_allclose(info["R_rec"] + info["R_surf"], info["G"], rtol=1e-7, atol=0)
+
+
+test_srh_defaults()
+test_srh_n_type_low_injection()
+
 print("\n══ ① 暗态极限：ΔE_qfl = 0 必须精确退回纯热催化 ══")
 r_dark = steady_state(mech, en, state=dict(T_K=T), p_gas=PG, c_liq=CL,
                       tol=1e-12, strict_energy=False)

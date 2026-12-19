@@ -39,9 +39,8 @@ and which measurement forced it.)
 ★★ 我差点写进去的一个洞（检索后修掉）
 --------------------------------------
 初版骨架里写死了"电子与空穴各占分裂的一半"。**那只对本征/高注入成立**：
-掺杂半导体里多数载流子浓度几乎不随光照变，分裂**几乎全部落在少子一侧**，
-幂律也随之不同（n 型里少子驱动的反应全程一级，没有半级区间）。
-⇒ 分配比做成参数 `qfl_frac_n`（默认 0.5 = 本征/高注入），掺杂情形自己给。
+掺杂半导体在低注入区的多数载流子浓度几乎不随光照变，分裂主要落在少子一侧。
+分配比 `qfl_frac_n` 默认为 0.5；n 型低注入时接近 0，p 型低注入时接近 1。
 
 模型（都取对暗态的相对量，所以暗态下一切归零）
 ----------------------------------------------
@@ -52,9 +51,14 @@ and which measurement forced it.)
 三项都按**电子–空穴对**计（每位点每秒）：
 
     产生  G = absorptance · photon_flux / gamma_site_photo     （一个被吸收的光子产生一对）
-    复合  R_rec(x) = k_bi·(e^x − 1)  +  k_srh·(e^x − 1)/(e^{f x} + e^{(1−f)x})
-          —— 两项**在暗态都精确为零**（这是正确的暗极限，不是近似）；
-             高注入下第二项 → e^{0.5x}（即 ∝ 载流子浓度），正是 SRH 的高注入行为。
+    复合  R_rec(x) = k_bi·(e^x − 1) + k_srh·(e^x − 1)/[e^{fx} + a + ρ(e^{(1−f)x} + b)]
+          SRH 通式为 (np − n_i²)/[τ_p(n + n₁) + τ_n(p + p₁)]，其中 n₀p₀ = n_i²。
+          ρ = p₀τ_n/(n₀τ_p)，a = n₁/n₀，b = p₁/p₀。τ_p、τ_n 是空穴、电子俘获寿命；
+          n₁、p₁ 是陷阱能级对应的电子、空穴特征浓度。k_srh = p₀/τ_p，浓度按每位点归一。
+          默认 ρ=1、a=b=0，表示两个暗态寿命权重相等、忽略陷阱特征浓度。暗态两项精确为零。
+          n 型低注入时 f≈0；若多数载流子项主导，分母近似常数，SRH 速率正比于 e^x−1。
+          只有在 f=1/2 且光生载流子项压过陷阱常数项时，高分裂才有 R_SRH ∝ e^{x/2}。
+          f 是给定的分配比，模型不自动切换注入区间。
     界面消耗  R_surf(x, θ) = ½·Σ_s (ν_cb[s] + ν_vb[s])·r_net[s]
 
     稳态：**G = R_rec(x) + R_surf(x, θ)**  → 解 x
@@ -103,6 +107,9 @@ class PhotoDriver(Driver):
         "qfl_frac_n",          # ★ 分裂中落在电子一侧的比例 f（0.5 = 本征/高注入）
         "recomb_rate_const",   # 双分子（辐射/带带）复合系数，每位点每秒
         "recomb_srh_const",    # 单分子（陷阱/SRH）复合系数
+        "srh_weight_ratio",    # p₀τ_n/(n₀τ_p)，默认 1
+        "srh_n1_over_n0",      # 陷阱电子特征浓度 / 暗态电子浓度，默认 0
+        "srh_p1_over_p0",      # 陷阱空穴特征浓度 / 暗态空穴浓度，默认 0
         "beta_photo",          # 光生驱动力进入势垒的传递系数
         "photo_carrier_mode",  # 'given_qfl' | 'steady_carrier'
         "qfl_max_eV",          # 分裂上限（物理上不超过带隙），默认 photon_energy_eV
@@ -169,15 +176,19 @@ class PhotoDriver(Driver):
         return float(absb) * float(flux) / float(gs)
 
     @staticmethod
-    def _recomb(x, k_bi, k_srh, f):
-        """R_rec(x)，**暗态（x=0）精确为零**。"""
+    def _recomb(x, k_bi, k_srh, f, weight_ratio=1.0, n1_over_n0=0.0, p1_over_p0=0.0):
+        """Per-site pair loss, with the SRH denominator normalized by n₀τ_p."""
         if x <= 0.0:
             return 0.0
         em1 = np.expm1(min(x, 700.0))                 # e^x − 1，小 x 也准
         out = k_bi * em1
         if k_srh:
-            denom = np.exp(min(f * x, 700.0)) + np.exp(min((1.0 - f) * x, 700.0))
-            out += k_srh * em1 / denom
+            n_rel = np.exp(min(f * x, 700.0))
+            p_rel = np.exp(min((1.0 - f) * x, 700.0))
+            # Scale both capture terms together to avoid overflow for large lifetime ratios.
+            scale = max(1.0, weight_ratio)
+            denom = (n_rel + n1_over_n0) / scale + (weight_ratio / scale) * (p_rel + p1_over_p0)
+            out += (k_srh / scale) * em1 / denom
         return float(out)
 
     def modify_energies(self, mech, Ga_fwd, dG_rxn, state, theta=None):
@@ -322,6 +333,13 @@ def photo_steady(mech, en, state, p_gas=None, c_liq=None, drivers=None,
     G = ph._generation(state)
     k_bi = float(ph.get_param(state, "recomb_rate_const", 0.0))
     k_srh = float(ph.get_param(state, "recomb_srh_const", 0.0))
+    weight_ratio = float(ph.get_param(state, "srh_weight_ratio", 1.0))
+    n1_over_n0 = float(ph.get_param(state, "srh_n1_over_n0", 0.0))
+    p1_over_p0 = float(ph.get_param(state, "srh_p1_over_p0", 0.0))
+    if not (np.isfinite(weight_ratio) and weight_ratio > 0):
+        raise ValueError("srh_weight_ratio must be finite and positive")
+    if not (np.isfinite(n1_over_n0) and n1_over_n0 >= 0 and np.isfinite(p1_over_p0) and p1_over_p0 >= 0):
+        raise ValueError("srh_n1_over_n0 and srh_p1_over_p0 must be finite and nonnegative")
     if k_bi <= 0 and k_srh <= 0:
         raise ValueError(
             "载流子收支自洽至少要给一个复合系数（recomb_rate_const 双分子 / "
@@ -331,6 +349,9 @@ def photo_steady(mech, en, state, p_gas=None, c_liq=None, drivers=None,
                                ph.get_param(state, "photon_energy_eV", 3.0))) / kT
     mode = extraction_mode(ph.get_param(state, "carrier_extraction", "none"))
     absb = float(ph.get_param(state, "absorptance", 1.0))
+
+    def recomb(x):
+        return ph._recomb(x, k_bi, k_srh, f, weight_ratio, n1_over_n0, p1_over_p0)
 
     def solve_at(x, guess=None):
         st = dict(state)
@@ -351,7 +372,7 @@ def photo_steady(mech, en, state, p_gas=None, c_liq=None, drivers=None,
     def summary(x, res, n_iter):
         """两条收支各自的残差都由 rate_net 重算，不复用求根时的中间量。"""
         cb = carrier_budget(mech, res.rate_net, mode)
-        R_rec = ph._recomb(x, k_bi, k_srh, f)
+        R_rec = recomb(x)
         out = dict(G=G, R_rec=R_rec, R_surf=cb["drain"], n_iter=n_iter, qfl_eV=x * kT,
                    R_elec=cb["R_e"], R_hole=cb["R_h"], R_back=cb["R_back"],
                    carrier_extraction=mode, qfl_at_cap=bool(x >= x_max),
@@ -374,7 +395,7 @@ def photo_steady(mech, en, state, p_gas=None, c_liq=None, drivers=None,
         return out
 
     d0, r0 = drain_at(0.0)
-    if ph._recomb(0.0, k_bi, k_srh, f) + d0 >= G:
+    if recomb(0.0) + d0 >= G:
         if verbose:
             print("   暗态界面消耗已 ≥ G ⇒ ΔE_qfl = 0")
         info = summary(0.0, r0, 0)
@@ -389,7 +410,7 @@ def photo_steady(mech, en, state, p_gas=None, c_liq=None, drivers=None,
     lo_s, hi_s = 0.0, x_max
     for _ in range(200):
         m = 0.5 * (lo_s + hi_s)
-        if ph._recomb(m, k_bi, k_srh, f) >= G:
+        if recomb(m) >= G:
             hi_s = m
         else:
             lo_s = m
@@ -409,10 +430,11 @@ def photo_steady(mech, en, state, p_gas=None, c_liq=None, drivers=None,
         if r.converged:
             calls["guess"] = dict(r.theta)
             calls["res"] = r
-        v = ph._recomb(x, k_bi, k_srh, f) + d - G
+        R_rec = recomb(x)
+        v = R_rec + d - G
         if verbose:
             print("   #%2d  x=%.8g (ΔE=%.6f eV)  R_rec=%.4e  R_surf=%.4e  失衡 %+.3e"
-                  % (calls["n"], x, x * kT, ph._recomb(x, k_bi, k_srh, f), d, v))
+                  % (calls["n"], x, x * kT, R_rec, d, v))
         return v
 
     f_hi = bal(x_rec)
