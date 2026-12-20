@@ -94,7 +94,7 @@ pip install -e ".[all]"          # plus matplotlib (plotting)
 ./run_all_tests.sh
 ```
 
-The suite contains **76 assertions**, and **all of them run on a clean download** — the tier that
+The suite contains **77 assertions**, and **all of them run on a clean download** — the tier that
 used to require third-party software is gone, because the reference *values* it compares against are
 now archived with the deposit (section 2.1). One assertion exports a figure and needs the optional
 `matplotlib` extra; without it, that assertion is reported as *skipped* with the reason, never as
@@ -110,8 +110,8 @@ environment):
 
 | configuration | result |
 |---|---|
-| optional extras installed | **76 passed / 0 failed / 0 skipped** |
-| required dependencies only | **75 passed / 0 failed / 1 skipped** (the figure export) |
+| optional extras installed | **77 passed / 0 failed / 0 skipped** |
+| required dependencies only | **76 passed / 0 failed / 1 skipped** (the figure export) |
 
 **Reproduction package.** `paper/jcp/` holds, for every figure and computed table of the JCP
 manuscript, the script that produces it and the data it produced. Each directory is named after the

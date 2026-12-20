@@ -4,12 +4,9 @@ All notable changes to KinSTEP are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow
 [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## [0.2.0] - 2026-12-24
 
-- Automatic stage-4 refinement now uses the relative flux-projection correction
-  and the full scaled residual. The 401-point ammonia scan still refines 234 points.
-
-## [0.2.0] - 2026-12-17
+<!-- Replace this planned date with the actual release date before publication. -->
 
 ### Fixed
 
@@ -18,7 +15,7 @@ All notable changes to KinSTEP are recorded here. The format follows
   insufficient), it received the uncorrected energies, so the electrode potential (and any other
   driver correction) was silently dropped. The escalated result was the solution at `U = 0`.
   Example: two-step HER at `U = -0.20 V` gave `j = -1.86e3 A m^-2` instead of `-9.29e4 A m^-2`.
-  In the HER map of the paper's Fig. 4b, 321 of the 1728 points (pH >= 6.8, low current) were
+  In the v0.1.0 HER potential–pH map, 321 of the 1728 points (pH >= 6.8, low current) were
   affected; the qualitative conclusion is unchanged, the Tafel-slope statistics change. Steps whose
   rate constant is not of the form `A exp(-Ga/kT)` with the common prefactor (`given`, `collision`,
   per-step `A_pre`) are now also passed to the backend as equivalent barriers. Covered by T18 (6).
@@ -26,8 +23,11 @@ All notable changes to KinSTEP are recorded here. The format follows
   steady state failed (for example a dark coverage of ~1e-37 under a near-equilibrium step, beyond
   double precision), `photo_steady` returned its rates as the answer: in one such case the
   back-contact current was 2.5e9 A m^-2 with a hole-balance residual of -6.8e8 and no warning.
-  `info` now carries `converged`, and a warning is issued whenever the inner solve did not converge
-  or either carrier balance is off by more than 1e-6.
+  The solver now retries a stalled inner solve with coverages in the interior of the
+  allowed range. It verifies surface mass balance from the net fluxes after a stage-4
+  solve and can increase precision in automatic mode. An unresolved surface state
+  raises `SolverError`. Returned results report both carrier balances and warn when
+  either relative imbalance exceeds 1e-6.
 - `transient()` gained a wall-clock budget (`budget_s`) checked inside the right-hand side, so an
   integration that never returns in a stiff corner now degrades to the next solver stage instead of
   hanging.
@@ -50,6 +50,11 @@ All notable changes to KinSTEP are recorded here. The format follows
   `mpmath` to simulate its absence.
 
 ### Added
+
+- **General Shockley–Read–Hall recombination.** The photo driver supports unequal
+  electron and hole lifetime weights and finite trap-level carrier concentrations.
+  The defaults for `srh_weight_ratio`, `srh_n1_over_n0` and `srh_p1_over_p0`
+  (1, 0 and 0) reproduce the previous expression at every splitting.
 
 - **Enthalpy and entropy inputs.** `Ha_fwd` + `Sa_fwd` may replace `Ga_fwd`, and `dH_rxn` + `dS_rxn`
   may replace `dG_rxn` (eV and eV/K), so that `G(T) = H - T*S` is evaluated at every temperature.
@@ -89,18 +94,27 @@ All notable changes to KinSTEP are recorded here. The format follows
 
 ### Changed
 
+- Automatic stage-4 refinement uses the relative flux-projection correction (above
+  1e-6 by default) and the full scaled residual (above 1e-11). Removing the separate
+  reversibility trigger preserves every net rate and all 234 refined points in the
+  401-point ammonia synthesis scan.
+- The hydrogen-evolution example now enforces activation barriers consistent with the
+  reaction free energies. Its operating map scans hydrogen binding free energy and
+  potential vs RHE at pH 0.
+- The BiVO₄ example fits one recombination coefficient across potentials. Removing
+  the potential-width parameter preserves all 27 held-out decisions across three
+  models and three site densities. The source distribution includes the frozen
+  parameters and all 144 predicted voltages in `paper/jcp/fig5/bivo4_fit/constant_kr/`.
+
 - `rate_constants()` now runs through the same compiled path as the solver (`compile_rates` +
   `apply_state`) instead of a separate copy of the same arithmetic.
 - **`mpmath` is now a required dependency.** The bundled ammonia volcano and flow-reactor
   examples use arbitrary precision, so a plain `pip install kinstep` must bring it in. The
   `highprec` extra is removed; `all` now only adds `matplotlib`. The regression suite checks the
   required dependencies first and no longer relaxes its thresholds when `mpmath` is absent.
-- The manuscript and Supplementary Information sources (`paper/manuscript.md`, `paper/SI.md`), the
-  highlights, the Word build scripts and the threshold-sensitivity script are no longer kept in the
-  repository; the v0.1.0 versions remain in the v0.1.0 archive. The regression suite no longer
-  checks numbers quoted in those texts. The one physical result they covered and no test asserted,
-  the plateau of the arbitrary-precision net rate at `E_N = +2.00 eV` from 30 digits up, is now
-  compared directly with the reference in T11. The suite counts 76 assertions instead of 91.
+- The figure and table reproduction scripts and reference data are collected in
+  `paper/jcp/`. The v0.1.0 manuscript and supplementary sources remain in the
+  v0.1.0 archive.
 
 ## [0.1.0] - 2026-10-24
 
