@@ -124,7 +124,9 @@ def main():
     plot(phi, vo, a[:, 3], vb, lo, pred, d)
 
 
-def plot(phi, vo, uo, vb, lo, pred, d):
+def plot(phi, vo, uo, vb, lo, pred, d, *, directory=None):
+    from pathlib import Path
+    directory = Path(directory or B.HERE)
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -147,10 +149,10 @@ def plot(phi, vo, uo, vb, lo, pred, d):
     ax.legend(fontsize=7)
     fig.tight_layout()
     for ext in ("png", "pdf"):
-        fig.savefig(B.here("fig_fig4a_prediction.%s" % ext), dpi=200)
+        fig.savefig(directory / ("fig_fig4a_prediction.%s" % ext), dpi=200)
     # 标定各组（Γ = 100）
     fig, axs = plt.subplots(2, 3, figsize=(12, 7))
-    with open(B.here("fit_M1_G100.json")) as fh:
+    with (directory / "fit_M1_G100.json").open() as fh:
         s = json.load(fh)["light_norm"]["ratio"]
     g = F.groups(d, s)
     titles = {"s4_j": ("S4 光电流 @1.7 V", "φ (mW cm$^{-2}$)", "J (mA cm$^{-2}$)"),
@@ -161,7 +163,7 @@ def plot(phi, vo, uo, vb, lo, pred, d):
     for ax, k in zip(axs.flat, g):
         ax.errorbar(g[k][:, 0], g[k][:, 1], yerr=g[k][:, 2], fmt="o", ms=3, color="k")
         for m, col in (("M1", "C0"), ("M0", "C3"), ("M1eta", "C2")):
-            with open(B.here("fit_%s_G100.json" % m)) as fh:
+            with (directory / ("fit_%s_G100.json" % m)).open() as fh:
                 p = json.load(fh)["params"]
             xs = np.linspace(g[k][:, 0].min(), g[k][:, 0].max(), 60)
             f = {"s4_j": lambda x: B.cf_light(p, B.U_PHOTO, x, 100.0)[0],
@@ -178,7 +180,7 @@ def plot(phi, vo, uo, vb, lo, pred, d):
     axs.flat[-1].axis("off")
     fig.tight_layout()
     for ext in ("png", "pdf"):
-        fig.savefig(B.here("fig_calibration_G100.%s" % ext), dpi=200)
+        fig.savefig(directory / ("fig_calibration_G100.%s" % ext), dpi=200)
 
 
 def replot():

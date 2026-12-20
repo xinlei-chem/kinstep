@@ -34,6 +34,8 @@ All 27 individual criterion decisions and all nine overall verdicts are unchange
 - `fit_*.json` contains the nine frozen parameter sets, scaled errors, correlations, residuals by calibration group and all 24 optimization starts per group.
 - `table_iv_comparison.dat` gives the full-precision comparison, including the separate P1, P2 and P3 decisions, the high-intensity residual-slope confidence interval and the model-free baseline. Old calibration values come from the parent directory's fit JSONs. Old held-out values come from `paper/jcp/tables/photo_validation/revised/bivo4_criteria.dat`, the verified rerun of the fits with w.
 - `heldout_predictions.dat` gives the 144 KinSTEP photovoltages alongside closed-form predictions and measured voltages. `JU_comparison.dat` gives both predicted currents at every measured dark and illuminated potential in the calibration set. The illuminated measurements use the original normalization.
+- `fig5_predictions.csv` is the plotting table for Figure 5. Its photovoltages are taken at full precision from `heldout_predictions.dat`, while its measurements and dark baseline retain their original plotting values. `fig5_changes.tsv` compares each of the 144 new voltages with the value in the previous figure.
+- `JU_solver_check.dat` checks the 23 illuminated calibration currents for each model at Γ = 1000 nm⁻² against the closed form. All 69 solves converged without a carrier warning.
 
 From the repository root, with the KinSTEP analysis environment active:
 
@@ -46,4 +48,6 @@ for model in M0 M1 M1eta; do
     done
 done
 python "$fit/compare_constant_kr.py" "$fit/constant_kr" --workers 9
+python paper/jcp/fig5/make_fig5.py
+python paper/jcp/tables/photo_validation/audit_bivo4.py --fit-dir "$fit/constant_kr" --output "$fit/constant_kr" --ju-only --workers 9
 ```
