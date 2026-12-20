@@ -7,8 +7,9 @@
 拟合用同一机理的闭式稳态（bivo4_model.cf_*），最优点再由 KinSTEP 逐点重算核对（verify 字段）。
 加权最小二乘，权重 1/u²，u 取数字化表的 u 列（判据文档“拟合方法”）。多起点，取 χ² 最小者。
 """
+import argparse
 import json
-import sys
+from pathlib import Path
 import time
 import numpy as np
 from scipy.optimize import least_squares
@@ -70,16 +71,18 @@ def resid(p, g, Gam):
     return np.concatenate([(mv[k] - g[k][:, 1]) / g[k][:, 2] for k in g])
 
 
-def main(model, Gam, n_start=24, seed=1):
+def main(model, Gam, n_start=24, seed=1, *, constant_kr=False, output_dir=None):
     d = B.load_calibration()
     s, j_s4, j_f1 = light_norm(d)
     g = groups(d, s)
     free = [n for n in NAMES if not (model == "M0" and n == "g_over_Gamma")]
+    if constant_kr:
+        free.remove("w")
     eta = apce_plateau(d)[0] if model == "M1eta" else 1.0
     idx = [NAMES.index(n) for n in free]
 
     def unpack(v):
-        p = dict(zip(NAMES, [0.0] * 6))
+        p = {"g_over_Gamma": 0.0}
         for n, x in zip(free, v):
             p[n] = float(x)
         p["eta"] = eta
@@ -140,11 +143,21 @@ def main(model, Gam, n_start=24, seed=1):
            "chi2_red": red, "corr": corr.tolist(), "groups": grp,
            "light_norm": {"ratio": s, "J_S4_12.6": j_s4, "J_Fig1_1.7": j_f1},
            "kinstep_vs_closed_form_max_rel": ver, "starts": runs}
-    fn = B.here("fit_%s_G%g.json" % (model, Gam))
+    directory = Path(output_dir) if output_dir is not None else Path(B.HERE)
+    if output_dir is None and constant_kr:
+        directory /= "constant_kr"
+    directory.mkdir(parents=True, exist_ok=True)
+    fn = directory / ("fit_%s_G%g.json" % (model, Gam))
     with open(fn, "w") as fh:
         json.dump(out, fh, indent=1, ensure_ascii=False)
     print("写入 %s  χ²/dof = %.4g  核对 %s" % (fn, red, ver))
 
 
 if __name__ == "__main__":
-    main(sys.argv[1], float(sys.argv[2]))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("model", choices=("M0", "M1", "M1eta"))
+    parser.add_argument("Gamma", type=float)
+    parser.add_argument("--constant-kr", action="store_true", help="Fit a potential-independent recombination rate, omitting w")
+    parser.add_argument("--output-dir", type=Path)
+    args = parser.parse_args()
+    main(args.model, args.Gamma, constant_kr=args.constant_kr, output_dir=args.output_dir)

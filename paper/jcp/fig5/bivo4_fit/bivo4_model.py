@@ -86,7 +86,10 @@ def dark(p, U, Gamma_nm2=100.0, guess=None):
 
 
 def k_rec(p, U):
-    return 10 ** p["lkr"] * np.exp(-(float(U) - U_PHOTO) / p["w"])
+    kr = 10 ** p["lkr"]
+    if "w" in p:
+        return kr * np.exp(-(float(U) - U_PHOTO) / p["w"])
+    return kr
 
 
 # ── 同一机理的闭式稳态（拟合时用；与 KinSTEP 的一致性由 verify_against_kinstep 逐点核对）──
