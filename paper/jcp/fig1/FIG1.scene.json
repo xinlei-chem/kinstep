@@ -510,7 +510,7 @@
           "y": 2.827,
           "w": 2.34,
           "h": 0.41,
-          "text": "Estimate each raw rate’s precision [Eq. (14)].\nUse a weighted projection to enforce\nsteady-state mass balance [Eq. (17)].",
+          "text": "Raw rate: relative precision [Eq. (14)]\nAbsolute uncertainty [Eq. (16)]\nWeighted flux projection [Eq. (17)]",
           "font": "Arial",
           "font_size": 8.1,
           "color": "#20242A",
