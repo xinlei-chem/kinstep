@@ -12,7 +12,7 @@ requires-python = ">=3.9"
 #   把门槛抬到 3.11，对还在 3.9/3.10 的机群是实打实的障碍。改为按版本回退到 tomli。
 license = "GPL-3.0-or-later"
 license-files = ["LICENSE"]
-authors = [{ name = "Yile Yang" }]
+authors = [{ name = "Xin Lei" }]
 keywords = ["microkinetics", "catalysis", "electrocatalysis", "photocatalysis",
             "degree of rate control", "volcano plot"]
 
