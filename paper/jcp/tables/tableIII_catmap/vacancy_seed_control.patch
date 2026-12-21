@@ -1,0 +1,15 @@
+diff --git a/kinstep/solve.py b/kinstep/solve.py
+--- a/kinstep/solve.py
++++ b/kinstep/solve.py
+@@ -1164,1 +1164,3 @@
+     x0 = _x_from(guess, pg_guess)
++    if "catmap_vacancy_control" in state:
++        x0[len(surf)] = np.log(state["catmap_vacancy_control"])
+diff --git a/paper/jcp/tables/tableIII_catmap/make_catmap_comparison.py b/paper/jcp/tables/tableIII_catmap/make_catmap_comparison.py
+--- a/paper/jcp/tables/tableIII_catmap/make_catmap_comparison.py
++++ b/paper/jcp/tables/tableIII_catmap/make_catmap_comparison.py
+@@ -65,2 +65,3 @@
+-            r = steady_state(mech, en, state=dict(T_K=500.0), p_gas=pg, theta_guess={"CO*": cm[0], "O*": cm[1]},
++            state = dict(T_K=500.0, catmap_vacancy_control=float(p["coverages"][2]))
++            r = steady_state(mech, en, state=state, p_gas=pg, theta_guess={"CO*": cm[0], "O*": cm[1]},
+                              ladder=("newton",), tol=1e-14, precision="auto", dps=80, strict_energy=False)

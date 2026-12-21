@@ -6,15 +6,21 @@ r"""正文 IV D 与 TABLE III 的 CatMAP 一行：CO 氧化，225 个描述符�
 kf/kr、覆盖度和三步净速率，存为本目录的 catmap_co_oxidation.json（34 位有效数字）。
 KinSTEP 用 mode="given" 读同一组 kf/kr 求稳态，再与 CatMAP 的结果比较。
 
-净速率只在 CatMAP 自身三步速率满足质量平衡（r1 = r3、2 r2 = r3，相对残差 < 1e-10）的工况上比较。
-其余工况的差异集中在准平衡的 CO 吸附步：r = kf·p·θ_* − kr·θ_CO 是两个大数相减，
-误差来自 CatMAP 覆盖度本身的收敛余量，算术位数再多也消除不了。
+分别登记同解、不同解与 KinSTEP 未收敛的工况。TABLE III 的速率中位数取同解且
+CatMAP 自身三步速率满足质量平衡（r1 = r3、2 r2 = r3，相对残差 < 1e-10）的工况。
 
 产出（写在本目录）：
   catmap_comparison.log   比较结果
+  catmap_conditions.csv   描述符、初猜、收敛分类及表 III / 图 2(c) 用到的逐点偏差
 
     python paper/jcp/tables/tableIII_catmap/make_catmap_comparison.py     # 约 1 分钟
+
+Vacancy-initialization control (Sec. IV D): in a separate copy of the checkout,
+apply `git apply --unidiff-zero paper/jcp/tables/tableIII_catmap/vacancy_seed_control.patch`
+and rerun this script. Match CSV rows by their two descriptors. The patch supplies the
+third exported coverage only as the initial vacancy; Table III uses the unpatched run.
 """
+import csv
 import json
 import os
 import sys
@@ -49,34 +55,51 @@ def main():
     pg = {"CO": P["CO_g"], "O2": P["O2_g"], "CO2": P["CO2_g"]}
     per = {0: [], 1: [], 2: []}
     fluxK, fluxC, dcov = [], [], []
+    conditions = []
     n_raise, n_unconv, n_other_branch = 0, 0, 0
     for p in d["points"]:
         kf = [float(x) for x in p["kf"]]
         kr = [float(x) for x in p["kr"]]
         cm = [float(x) for x in p["coverages"]][:2]
+        row = dict(descriptor_1=p["descriptor"][0], descriptor_2=p["descriptor"][1],
+                   seed_CO=cm[0], seed_O=cm[1], vacancy_CatMAP=p["coverages"][2],
+                   classification="", coverage_abs_max="", catmap_balance="",
+                   rate1_rel="", rate2_rel="", rate3_rel="")
+        conditions.append(row)
         en = Energetics(mech, {j + 1: dict(mode="given", kf0=kf[j], kr0=kr[j]) for j in range(3)})
         try:
             r = steady_state(mech, en, state=dict(T_K=500.0), p_gas=pg, theta_guess={"CO*": cm[0], "O*": cm[1]},
                              ladder=("newton",), tol=1e-14, precision="auto", dps=80, strict_energy=False)
         except Exception:                              # noqa: BLE001
+            row["classification"] = "solver_exception"
             n_raise += 1
             continue
         if not r.converged:
+            row["classification"] = "not_converged"
             n_unconv += 1
             continue
         dc = max(abs(r.theta[s] - c) for s, c in zip(("CO*", "O*"), cm))
+        row["coverage_abs_max"] = dc
         if dc > SAME_BRANCH:
+            row["classification"] = "different_solution"
             n_other_branch += 1
             continue
+        row["classification"] = "same_solution"
         dcov.append(dc)
         ref = [float(x) for x in p["rates"]]
         got = np.asarray(r.rate_net, float)
         for j in range(3):
             per[j].append(abs(got[j] / ref[j] - 1) if abs(ref[j]) > 1e-300 else np.nan)
+            row[f"rate{j + 1}_rel"] = per[j][-1]
         sK = max(abs(got)) or 1.0
         sC = max(abs(np.array(ref))) or 1.0
         fluxK.append(max(abs(got[0] - got[2]), abs(2 * got[1] - got[2])) / sK)
         fluxC.append(max(abs(ref[0] - ref[2]), abs(2 * ref[1] - ref[2])) / sC)
+        row["catmap_balance"] = fluxC[-1]
+    with open(os.path.join(HERE, "catmap_conditions.csv"), "w", newline="", encoding="utf-8") as fh:
+        writer = csv.DictWriter(fh, fieldnames=conditions[0], lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(conditions)
     n = len(dcov)
     say("conditions: %d; same steady state as CatMAP: %d (other branch %d, not converged %d, raised %d)"
         % (len(d["points"]), n, n_other_branch, n_unconv, n_raise))
