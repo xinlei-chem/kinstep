@@ -180,8 +180,8 @@ dchk README.md "2.4e-15"
 dchk README.md "1.4e-10"
 dchk README.md "2.2e-16"
 dchk EXAMPLES.md "118.3 mV/dec"
-dchk EXAMPLES.md "1.394e+23"
-dchk EXAMPLES.md "1.793e-27"
+dchk EXAMPLES.md "8.143e+24"
+dchk EXAMPLES.md "4.902e-29"
 
 echo
 echo "══ ⑤ 错误路径：报错要对，退出码要对 ══"

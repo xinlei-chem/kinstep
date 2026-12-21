@@ -507,6 +507,8 @@ class SteadyResult:
     residual_full: np.ndarray = None
     obs: Dict[str, float] = field(default_factory=dict)
     notes: List[str] = field(default_factory=list)
+    # Use the mechanism flags; a small reversibility factor alone is ambiguous.
+    irreversible: np.ndarray = None
 
     def report(self) -> str:
         from .i18n import t
@@ -971,7 +973,7 @@ def steady_state(mech: Mechanism, en: Energetics, state: Dict = None,
     precision : 第四阶段（高精度重解）的选择
         'double' —— 只用双精度（默认，最快）
         'auto'   —— 先 double，再用 `hp.needs_high_precision()` 判断；
-                    通量投影相对改动 > 1e-6 或完整缩放残差无穷范数 > 1e-11 时升级。
+                    检查全局投影改动、不可逆步的正性及逐步相对改动和完整缩放残差。
         'high'   —— 直接高精度
         后两种在需要高精度而没装 mpmath 时抛 `hp.HighPrecisionUnavailable`，
         不退回 double（那些点上 double 的净速率不可信）。
@@ -1275,12 +1277,14 @@ def steady_state(mech: Mechanism, en: Energetics, state: Dict = None,
         residual=F[:len(surf)], resid_abs=F[:len(surf)] * row_scale,
         site_error=site_err, n_iter=counter["n"], method=" → ".join(used),
         converged=conv, obs=obs, notes=notes, p_gas_out=p_out,
-        residual_full=F.copy())
+        residual_full=F.copy(), irreversible=~cr.reversible)
     res.notes.append("残差行缩放用的是初值处的 Σ|ν|·r_fwd（固定不变，保证雅可比仍是解析的）")
 
     # ── 第三级：高精度（T11）────────────────────────────────────────────
-    if precision in ("auto", "high"):
-        from . import hp as _hp
+    from . import hp as _hp
+    if precision == "double":
+        res.notes.extend(_hp.irreversible_projection_warnings(res))
+    else:
         need, why = (True, [_t("precision='high'，直接走高精度", "precision='high' requested")]) \
             if precision == "high" \
             else _hp.needs_high_precision(res)
@@ -1319,6 +1323,10 @@ def steady_state(mech: Mechanism, en: Energetics, state: Dict = None,
                         mech, {"rate_net": hr.rate_net}, state).items()}
             else:
                 res.notes.append("★ 高精度也没收敛（%d 位），返回 double 结果" % dps)
+                warnings = _hp.irreversible_projection_warnings(res)
+                if warnings:
+                    res.notes.extend(warnings)
+                    res.converged = False
     for w in res.precision_warnings():
         res.notes.append("⚠ " + w)
     if not conv:

@@ -133,23 +133,21 @@ for digit with the analytic prediction.
 ```
 state    T(K)      weight      rate of that state   contribution   share
  1        5000.0   0.001000    1.238233e+11         1.238233e+08   100.000%
- 2         350.0   0.999000    2.220446e-16         2.218226e-16     0.000%
+ 2         350.0   0.999000    6.069805e-18         6.063735e-18     0.000%
 
 <r(T)>, weighted state by state = 1.238233e+08   <- the correct procedure
-r(<T>), at the mean temperature 354.65 K = 8.881784e-16   <- the common mistake
-=> a factor of 1.394e+23 (23.1 orders of magnitude)
+r(<T>), at the mean temperature 354.65 K = 1.520700e-17   <- the common mistake
+=> a factor of 8.143e+24 (24.9 orders of magnitude)
 
-crossover fraction f* = r_bulk/r_hot = 1.793e-27
+crossover fraction f* = r_bulk/(r_bulk+r_hot) = 4.902e-29
 ```
 
 **Two results worth remembering**
 
-1. **Using the mean temperature is wrong by 23 orders of magnitude.** The rate is exponentially
+1. **At this condition the mean-temperature rate is 24.9 orders of magnitude smaller.** The rate is exponentially
    sensitive to temperature, so a non-uniform system must be solved state by state and then
    averaged.
-2. **f\* = 1.79e-27** — for a barrier as high as 1.95 eV, a cavitation fraction of only 10⁻²⁷ is
-   already enough for the hot spot to dominate. This is why sonochemistry can drive reactions that
-   do not proceed at all at ambient temperature.
+2. **The equal-contribution fraction is 4.90e-29.** This value assumes that each region reaches its own steady state during the lifetime of the hot spot. The example explicitly solves each region at 60 digits to resolve the weak ethylene channel.
 
 **Where the hot-spot conditions come from:** this package **does not invent** a formula mapping
 acoustic intensity and frequency onto hot-spot conditions. (The literature disagrees about the

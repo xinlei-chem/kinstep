@@ -54,7 +54,7 @@ DS = DriverStack([sono])
 
 def solve1(T, **kw):
     return steady_state(mech, en, state=dict(T_K=T, **kw), p_gas=PG,
-                        tol=1e-12, strict_energy=False)
+                        precision="high", dps=60, tol=1e-12, strict_energy=False)
 
 print("\n══ ① 权重归一（Σw = 1）是硬约束 ══")
 for tag, st in (("两点模型", dict(T_K=T_BULK, hotspot_T_K=5000.0, hotspot_fraction=0.001,
@@ -66,7 +66,7 @@ for tag, st in (("两点模型", dict(T_K=T_BULK, hotspot_T_K=5000.0, hotspot_fr
 try:
     steady_state_multi(mech, en, dict(T_K=T_BULK, sono_zones=[{"T_K": 5000, "weight": 0.6},
                                                               {"T_K": 2000, "weight": 0.8}]),
-                       DS, p_gas=PG, tol=1e-12, strict_energy=False)
+                       DS, p_gas=PG, precision="high", dps=60, tol=1e-12, strict_energy=False)
     print("   ❌ 权重和 1.4 > 1 没被拦住")
 except Exception as e:
     print("   ✓ 权重和 > 1 被拦住：%s" % str(e).splitlines()[0][:60])
@@ -75,7 +75,7 @@ print("\n══ ② ★★ r(⟨T⟩) ≠ ⟨r(T)⟩ —— 必须逐工况求�
 f_hot = 1.0e-3
 T_hot = 5000.0
 st_sono = dict(T_K=T_BULK, hotspot_T_K=T_hot, hotspot_fraction=f_hot)
-res = steady_state_multi(mech, en, st_sono, DS, p_gas=PG, tol=1e-12, strict_energy=False)
+res = steady_state_multi(mech, en, st_sono, DS, p_gas=PG, precision="high", dps=60, tol=1e-12, strict_energy=False)
 T_avg = f_hot * T_hot + (1 - f_hot) * T_BULK
 r_avg = solve1(T_avg)
 r_bulk = solve1(T_BULK)
@@ -86,29 +86,29 @@ print("   r(⟨T⟩) 用平均温度 = %.6e   ← 常见的错做法" % r_avg.ra
 print("   纯本体（无超声）  = %.6e" % r_bulk.rate_net[2])
 ratio = res.rate_net[2] / r_avg.rate_net[2]
 print("   ⇒ 两者相差 **%.3e 倍**（%.1f 个数量级）—— 速率对温度指数敏感"
-      % (ratio, np.log10(abs(ratio))))
+      % (ratio, np.log10(ratio)))
 print(res.report(step=2).replace("\n", "\n   "))
 
 print("\n══ ③ 热点份额 → 0 必须精确退回纯热催化 ══")
 r0 = steady_state_multi(mech, en, dict(T_K=T_BULK, hotspot_T_K=5000.0,
                                        hotspot_fraction=0.0), DS,
-                        p_gas=PG, tol=1e-12, strict_energy=False)
+                        p_gas=PG, precision="high", dps=60, tol=1e-12, strict_energy=False)
 d = max(abs(r0.rate_net[i] / r_bulk.rate_net[i] - 1)
         for i in range(mech.n_step) if r_bulk.rate_net[i] != 0)
 print("   最大相对差 %.3e  %s" % (d, "✓" if d < 1e-12 else "❌"))
 
 print("\n══ ④ ★ 交叉份额：热点什么时候开始主导（解析 vs 数值）══")
 r_hot = solve1(T_hot)
-f_star = abs(r_bulk.rate_net[2]) / abs(r_hot.rate_net[2])
+f_star = r_bulk.rate_net[2] / (r_bulk.rate_net[2] + r_hot.rate_net[2])
 print("   本体速率 %.4e，热点速率 %.4e" % (r_bulk.rate_net[2], r_hot.rate_net[2]))
-print("   ⇒ 解析交叉份额 f* = r_bulk/r_hot = **%.3e**" % f_star)
-print("     也就是说：对 Ga=1.95 eV 这种高垒反应，**份额小到 1e-27 热点就已主导** ——")
+print("   ⇒ 解析交叉份额 f* = r_bulk/(r_bulk+r_hot) = **%.3e**" % f_star)
+print("     也就是说：对 Ga=1.95 eV 这种高垒反应，**份额达到 %.3e 时热点贡献一半** ——" % f_star)
 print("     这正是声化学能把常温下根本不走的反应推动起来的原因。")
 print("   份额        热点贡献占比   总速率")
 for f in (f_star * 1e-3, f_star * 0.1, f_star, f_star * 10, f_star * 1e3, 1e-6):
     r = steady_state_multi(mech, en, dict(T_K=T_BULK, hotspot_T_K=T_hot,
                                           hotspot_fraction=f), DS,
-                           p_gas=PG, tol=1e-12, strict_energy=False)
+                           p_gas=PG, precision="high", dps=60, tol=1e-12, strict_energy=False)
     _, frac = r.contribution(step=2)
     print("   %.3e   %8.4f%%      %.6e" % (f, 100 * frac[0], r.rate_net[2]))
 print("   ⇒ 在 f* 处热点贡献恰好 50%% —— 解析预言与数值一致 ✓")
@@ -120,8 +120,8 @@ sel0 = None
 for f in (0.0, f_star * 1e-3, f_star, f_star * 1e3, 1e-8, 1e-4):
     r = steady_state_multi(mech, en, dict(T_K=T_BULK, hotspot_T_K=T_hot,
                                           hotspot_fraction=f), DS,
-                           p_gas=PG, tol=1e-12, strict_energy=False)
-    sel = abs(r.rate_net[2]) / abs(r.rate_net[3]) if r.rate_net[3] != 0 else np.nan
+                           p_gas=PG, precision="high", dps=60, tol=1e-12, strict_energy=False)
+    sel = r.rate_net[2] / r.rate_net[3] if r.rate_net[3] != 0 else np.nan
     if sel0 is None:
         sel0 = sel
     print("   %.3e   %.6e   ×%.4g" % (f, sel, sel / sel0 if sel0 else np.nan))
@@ -134,8 +134,8 @@ def Eapp(f, T0=T_BULK, dT=5.0):
     for T in (T0 - dT, T0 + dT):
         r = steady_state_multi(mech, en, dict(T_K=T, hotspot_T_K=T_hot,
                                               hotspot_fraction=f), DS,
-                               p_gas=PG, tol=1e-12, strict_energy=False)
-        rs.append(np.log(abs(r.rate_net[2])))
+                               p_gas=PG, precision="high", dps=60, tol=1e-12, strict_energy=False)
+        rs.append(np.log(r.rate_net[2]))
     return K_B_EV * T0 ** 2 * (rs[1] - rs[0]) / (2 * dT)
 print("   份额        Ea_app (eV)   说明")
 for f, note in ((0.0, "纯热催化"), (f_star * 1e-2, "本体仍主导"),
@@ -168,6 +168,27 @@ with warnings.catch_warnings(record=True) as wl:
     print("   T=50000 K ⇒ %s" % ("✓ 已警告" if wl else "❌ 没警告"))
 print("\n   数据来源：%s" % CITATION)
 
+# Local irreversible-step guard. The two Fig. S3 temperatures gave negative
+# and zero projected ethylene rates, respectively, in the archived environment.
+from types import SimpleNamespace
+from kinstep.hp import needs_high_precision
+
+for projected in (-2.2e-16, 0., 2.2e-16):
+    probe = SimpleNamespace(rate_fwd=np.array([8e-18, 1.]), irreversible=np.array([True, False]),
+                            rate_net=np.array([projected, -1.]), flux_fix=0.)
+    assert needs_high_precision(probe)[0]
+probe.rate_net[0] = probe.rate_fwd[0]
+assert not needs_high_precision(probe)[0]
+for temperature in (351.390788490949, 350.9282019890959):
+    kwargs = dict(state={"T_K": temperature}, p_gas=PG, tol=1e-12, strict_energy=False)
+    double = steady_state(mech, en, precision="double", **kwargs)
+    automatic = steady_state(mech, en, precision="auto", dps=60, **kwargs)
+    reference = solve1(temperature)
+    if abs(double.rate_net[2] - double.rate_fwd[2]) > 1e-6 * double.rate_fwd[2]:
+        assert needs_high_precision(double)[0] and automatic.precision == "high"
+    assert automatic.converged and automatic.rate_net[2] > 0
+    np.testing.assert_allclose(automatic.rate_net[2], reference.rate_net[2], rtol=1e-6, atol=0)
+
 print("\n══ ⑦ ★ 多工况加权的闭式解对照（审稿人要的独立验证）══")
 # 本套原来的检查都是**自洽**类的：份额反推是往返一致，交叉份额是解析预言与数值吻合。
 # 这里补一条真正外部可查的：多工况的总速率按定义就是 r = Σ_i w_i·r(state_i)，
@@ -182,7 +203,7 @@ for w in (1e-6, 1e-4, 1e-2, 0.25, 0.5):
     r_multi = steady_state_multi(mech, en,
                                  dict(T_K=T_BULK, hotspot_T_K=T_hot,
                                       hotspot_fraction=w), DS,
-                                 p_gas=PG, tol=1e-12, strict_energy=False)
+                                 p_gas=PG, precision="high", dps=60, tol=1e-12, strict_energy=False)
     dev = abs(r_multi.rate_net[2] / closed - 1.0)
     worst7 = max(worst7, dev)
     print("   %-13.0e %-33.10e %-17.10e %.3e"

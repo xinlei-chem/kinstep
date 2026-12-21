@@ -435,11 +435,27 @@ def _solve_hp(mp, mech, Ga_fwd, dG_rxn, T_K, p_gas, c_liq, A_pre, prefactor,
                "收敛判据 ‖F‖∞ ≤ 1e-%d（缩放残差）" % (int(dps) - int(tol_exp))])
 
 
+def irreversible_projection_warnings(res, flux_floor=1e-6):
+    """An irreversible net flux has a direct reference: its own forward rate."""
+    mask = getattr(res, "irreversible", None)
+    if mask is None or not np.any(mask):
+        return []
+    warnings = []
+    for step in np.flatnonzero(mask):
+        forward = res.rate_fwd[step]
+        projected = res.rate_net[step]
+        lost_sign = projected < 0 or (forward > 0 and projected == 0)
+        if (lost_sign or not np.isfinite(forward) or not np.isfinite(projected)
+                or abs(projected - forward) > flux_floor * forward):
+            warnings.append(_t("不可逆步 %d 的通量投影：正向 %.6g，投影后 %.6g",
+                               "irreversible step %d projection: forward %.6g, projected %.6g")
+                            % (step + 1, forward, projected))
+    return warnings
+
+
 def needs_high_precision(res, *, flux_floor: float = 1e-6) -> Tuple[bool, List[str]]:
-    """若通量投影相对改动超过 flux_floor 或完整缩放残差的无穷范数超过 1e-11，
-    用高精度重解。返回是否升级和所有满足的判据。
-    """
-    why = []
+    """Check global and irreversible-step projection errors and the full scaled residual."""
+    why = irreversible_projection_warnings(res, flux_floor)
     fx = float(getattr(res, "flux_fix", 0.0))
     if fx > flux_floor:
         why.append(_t("通量投影改动 %.2e > %.0e（原始解通量严重不自洽）",

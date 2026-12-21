@@ -111,7 +111,7 @@ quasi-equilibrated steps. We measured where the limit actually is:
 (4) arbitrary-precision Newton (mpmath, triggered automatically) -> 1-z actually resolved
 ```
 
-`precision="auto"` escalates when the relative flux-projection correction exceeds 1e-6 or the infinity norm of the full scaled residual exceeds 1e-11. It records each triggered criterion in `notes`.
+`precision="auto"` escalates when a projection changes a rate by more than 1e-6 of the largest raw net rate, or the infinity norm of the full scaled residual exceeds 1e-11. For each irreversible step the solver also compares its projected rate with its own forward rate. A nonpositive projection of a positive rate, or a change exceeding 1e-6 of the forward rate, triggers the same retry. This local check matters when a small product flux coexists with a fast parallel reaction. Diagnostics identify the affected steps in `notes`; forcing `precision="double"` records the warnings without retrying.
 
 ---
 

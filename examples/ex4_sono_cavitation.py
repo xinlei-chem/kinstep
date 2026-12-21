@@ -27,12 +27,12 @@ DS = DriverStack([make_driver("sono")])
 print("体系：乙烷脱氢。裂解步 Ga=1.95 eV（高垒）vs C2H5 脱附 Ga=0.85 eV（低垒）")
 res = steady_state_multi(mech, en, dict(T_K=T_BULK, hotspot_T_K=T_HOT,
                                         hotspot_fraction=F_HOT), DS,
-                         p_gas=PG, tol=1e-12, strict_energy=False)
+                         p_gas=PG, precision="high", dps=60, tol=1e-12, strict_energy=False)
 print("\n" + res.report(step=2))
 
 T_avg = F_HOT * T_HOT + (1 - F_HOT) * T_BULK
 r_avg = steady_state(mech, en, state=dict(T_K=T_avg), p_gas=PG,
-                     tol=1e-12, strict_energy=False)
+                     precision="high", dps=60, tol=1e-12, strict_energy=False)
 print("\n★ 对比两种做法（热点份额 %.0e，热点 %.0f K，本体 %.0f K）：" % (F_HOT, T_HOT, T_BULK))
 print("   ⟨r(T)⟩ 逐工况加权 = %.6e   ← 对的做法" % res.rate_net[2])
 print("   r(⟨T⟩) 用平均温度 %.2f K = %.6e   ← 常见的错做法" % (T_avg, r_avg.rate_net[2]))
@@ -40,12 +40,12 @@ print("   ⇒ 相差 %.3e 倍（%.1f 个数量级）" % (res.rate_net[2] / r_avg
                                              np.log10(res.rate_net[2] / r_avg.rate_net[2])))
 
 r_hot = steady_state(mech, en, state=dict(T_K=T_HOT), p_gas=PG,
-                     tol=1e-12, strict_energy=False)
+                     precision="high", dps=60, tol=1e-12, strict_energy=False)
 r_bulk = steady_state(mech, en, state=dict(T_K=T_BULK), p_gas=PG,
-                      tol=1e-12, strict_energy=False)
-print("\n★ 交叉份额（热点何时开始主导）：f* = r_bulk/r_hot = %.3e"
-      % (abs(r_bulk.rate_net[2]) / abs(r_hot.rate_net[2])))
-print("   ⇒ 对 1.95 eV 这种高垒反应，空化份额小到 1e-27 热点就已主导。")
+                      precision="high", dps=60, tol=1e-12, strict_energy=False)
+print("\n★ 交叉份额（热点何时开始主导）：f* = r_bulk/(r_bulk+r_hot) = %.3e"
+      % (r_bulk.rate_net[2] / (r_bulk.rate_net[2] + r_hot.rate_net[2])))
+print("   在这个固定温度、分区稳态模型中，超过该份额后热点贡献过半。")
 print("     这正是声化学能把常温下根本不走的反应推动起来的原因。")
 
 print("\n★ 由实测产率反推热点份额（文献的剂量计路线，而不是猜）：")
