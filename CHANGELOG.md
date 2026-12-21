@@ -4,9 +4,7 @@ All notable changes to KinSTEP are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow
 [Semantic Versioning](https://semver.org/).
 
-## [0.2.0] - 2026-12-24
-
-<!-- Replace this planned date with the actual release date before publication. -->
+## [0.2.0] - 2026-12-22
 
 ### Fixed
 
