@@ -12,12 +12,12 @@ r"""T12 验证：光催化 driver（准费米能级分裂 + 载流子收支自�
 
 ★★ 半级出现的**物理条件**（T12 实测弄清楚的，初版差点搞错）
 -----------------------------------------------------------
-    控速步 ∝ exp(β·ν·f·x)，双分子复合 ∝ exp(x)  ⇒  幂指数 = β·ν·f
+    覆盖度近似固定且双分子复合占优时，电子控速步的幂指数为 β·ν·f，空穴步为 β·ν·(1−f)。
   f = 0.5（本征）、β = 1（载流子俘获）、ν = 1（**单载流子步**）⇒ 幂指数 0.5 ✓
   若控速步同时吃 1 电子 + 1 空穴，drive = f·ΔE + (1−f)·ΔE = ΔE ⇒ **幂指数 1，没有半级**。
   ⇒ 经典半级定律隐含"控速步只转移一个载流子"。本测试因此用单空穴控速的机理。
 
-算例：光催化水分解（真实体系）
+算例：检验载流子平衡的简化机理，止于 OH 脱附与 H₂ 生成，无 O₂ 生成步。
     H2O(l) + 2* <-> OH* + H*                      解离吸附
     OH* -> OH(l) + *         {nu_hole_vb: 1}      **单空穴**氧化脱附（控速）
     2H* -> H2 + 2*           {nu_elec_cb: 2}      析氢，2 个电子
@@ -163,14 +163,14 @@ print("   ⇒ %s" % ("✓ 单分子复合下全程一级 —— 与『半级只�
 
 print("\n══ ⑤ ★ 掺杂（qfl_frac_n）：我差点写死 0.5 的那个假设 ══")
 print("   控速步只吃空穴 ⇒ 驱动力 = (1−f)·ΔE ⇒ 高光强幂指数应为 (1−f)")
-print("   但**转折点本身也依赖 f**，解析式（由 rate=G 与 k_bi·e^x=G 联立）：")
+print("   定覆盖度、大分裂近似（交点处 rate = R_rec = G/2）：")
 print("       rate = r_dark·e^{(1−f)x} ,  R_rec = k_bi(e^x − 1)")
 print("       ⇒ G* = [ r_dark^{1/(1−f)} / k_bi ]^{(1−f)/f}")
 print("   所以 f 越小，G* 越大，半级区间越可能跑到扫描范围之外。")
 r_dark_est = abs(r_dark.rate_net[1])
 G_max = 0.5 * fluxes[-1] / GAMMA
 print("\n   本例 r_dark = %.3e，k_bi = 1e-17，扫描到的最大 G = %.3e" % (r_dark_est, G_max))
-print("   f      G*(解析)     在扫描范围内?   实测高光强指数   预期(1−f)")
+print("   f      G*(定覆盖度估计)   2G* 在扫描范围内?   扫描上端指数   固定覆盖度极限(1−f)")
 for f in (0.5, 0.2, 0.8):
     k_bi = 1.0e-17
     try:
@@ -183,13 +183,18 @@ for f in (0.5, 0.2, 0.8):
                                     p_gas=PG, c_liq=CL, tol=1e-9)
         rr.append(abs(res.rate_net[1]))
     sl = np.gradient(np.log10(np.array(rr)), lf[::3])
-    inside = Gstar < G_max
+    inside = 0.5 * fluxes[0] / GAMMA <= 2 * Gstar <= G_max
     print("   %.1f    %-11.2e  %-14s  %.4f           %.1f"
-          % (f, Gstar, "是" if inside else "否 ⇒ 全程一级", sl[-2:].mean(), 1.0 - f))
-print("   ⇒ f=0.5 与 0.8 的 G* 在范围内 ⇒ 指数落到 (1−f)；")
-print("     f=0.2 的 G* 远超范围 ⇒ 全程停在一级 —— **这是对的物理，不是算错**。")
-print("     解析转折点与数值行为一致 ⇒ 模型自洽。")
-print("     而分配比确实改变幂律 —— **写死 0.5 会在掺杂体系上算错指数**。")
+          % (f, Gstar, "是" if inside else "否", sl[-2:].mean(), 1.0 - f))
+
+# Exercise the table generator itself: its old estimate-centred bracket missed
+# this root after loss of OH coverage invalidated the fixed-coverage estimate.
+from paper.jcp.tables.tableS12_S13.make_tableS12_S13 import crossover_state
+cross = crossover_state(0.2, r_dark.rate_net[1])
+np.testing.assert_allclose(cross["G"], 5.28692e9, rtol=1e-6, atol=0)
+np.testing.assert_allclose([cross["R_surf"], cross["R_rec"]], cross["G"] / 2,
+                           rtol=1e-9, atol=0)
+print("   f=0.2 自洽交点 G = %.6e，超过扫描上限 %.3e。" % (cross["G"], G_max))
 
 print("\n══ ⑥ ★ 载流子收支的闭式解对照（审稿人要的独立验证）══")
 # 原来本套只有"复现 1→1/2 幂律"这一类自洽检查：幂律在相当程度上是模型结构自带的，

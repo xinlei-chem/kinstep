@@ -25,6 +25,7 @@ import kinstep.drivers                                           # noqa: E402,F4
 from kinstep import mech as M                                    # noqa: E402
 from kinstep.analyze import energetics_from_arrays               # noqa: E402
 from kinstep.drivers.photo import photo_steady                   # noqa: E402
+from kinstep.rates import rate_constants                         # noqa: E402
 from kinstep.solve import steady_state                           # noqa: E402
 
 warnings.filterwarnings("ignore")
@@ -38,7 +39,7 @@ def say(msg):
     LOG.append(msg)
 
 
-# 情形 1–4：颗粒光催化剂分解水，控速步消耗一个空穴
+# 情形 1–4：OH 脱附与 H2 生成的载流子平衡模型，无 O2 生成步
 mech = M.from_text("""
 H2O(l) + 2* <-> OH* + H*
 OH* -> OH(l) + *            {nu_hole_vb: 1}
@@ -67,7 +68,7 @@ def orders():
     cases = [
         ("n = 1 (hole), f = 0.5, bimolecular recombination", mech, en, PG, CL, {}, 1, "0.5"),
         ("n = 1 (hole), f = 0.8", mech, en, PG, CL, {"qfl_frac_n": 0.8}, 1, "0.2"),
-        ("n = 1 (hole), f = 0.2", mech, en, PG, CL, {"qfl_frac_n": 0.2}, 1, "0.8 (if G* inside scan)"),
+        ("n = 1 (hole), f = 0.2", mech, en, PG, CL, {"qfl_frac_n": 0.2}, 1, "0.8 (fixed coverage, hole-limited)"),
         ("n = 1, Shockley-Read-Hall recombination", mech, en, PG, CL,
          {"recomb_rate_const": 0.0, "recomb_srh_const": 1.0e-9}, 1, "1"),
         ("one electron and one hole", m_eh, en_eh, {"A": 1.0, "B": 1e-6}, None,
@@ -102,43 +103,52 @@ def orders():
     return fluxes
 
 
+def crossover_state(f, r_dark):
+    """Find equal pair losses over the full possible generation range of this mechanism."""
+    # Below the dark drain the splitting and recombination vanish. At a crossing
+    # G = 2 R_surf, and R_surf equals net water adsorption at steady state.
+    # Its maximum is bounded by forward adsorption on a completely vacant surface.
+    max_adsorption = rate_constants(en, T, strict_energy=False).kf[0] * CL["H2O"]
+
+    def solve(log_g):
+        flux = 10**log_g * GAMMA / ABS
+        _, _, info = photo_steady(mech, en, state(flux, qfl_frac_n=f),
+                                  p_gas=PG, c_liq=CL, tol=1e-12)
+        if not info["converged"] or info.get("warning"):
+            raise RuntimeError(f"Unresolved carrier balance at f={f}, flux={flux:g}: {info}")
+        return info
+
+    def gap(log_g):
+        info = solve(log_g)
+        return (info["R_surf"] - info["R_rec"]) / info["G"]
+
+    log_g = brentq(gap, np.log10(r_dark), np.log10(2 * max_adsorption), xtol=1e-12)
+    return solve(log_g)
+
+
 def crossover(fluxes):
     """式 (S2)：R_surf = R_rec 的交叉点，两者此时都等于 G*，且 G = 2 G*。
     推导（成对计数、空穴驱动的控速步、β = 1、覆盖度不随光强变）：
       R_surf = r_dark e^{(1-f)x}，R_rec ≈ k_bi e^{x} ⇒ G* = r_dark^{1/f} k_bi^{1-1/f}"""
-    r_dark = abs(steady_state(mech, en, state=dict(T_K=T), p_gas=PG, c_liq=CL, tol=1e-12,
-                              strict_energy=False).rate_net[1])
+    dark = steady_state(mech, en, state=dict(T_K=T), p_gas=PG, c_liq=CL, tol=1e-12,
+                        strict_energy=False)
+    if not dark.converged or dark.rate_net[1] <= 0:
+        raise RuntimeError("Expected converged, positive OH desorption in the dark")
+    r_dark = dark.rate_net[1]
     k_bi = 1.0e-17
 
     def G_of(F):
         return ABS * F / GAMMA
 
-    def gap(lF, f):
-        res, x, info = photo_steady(mech, en, state(10 ** lF, qfl_frac_n=f), p_gas=PG, c_liq=CL, tol=1e-12)
-        return np.log(info["R_surf"] / info["R_rec"]), info
-
     rows = []
     for f in (0.5, 0.8, 0.2):
         Gstar = r_dark ** (1.0 / f) * k_bi ** (1.0 - 1.0 / f)
+        info = crossover_state(f, r_dark)
+        Gc = info["R_surf"]
         row = dict(f=f, r_dark=r_dark, Gstar_analytic=Gstar,
-                   inside_scan=G_of(fluxes[0]) < 2 * Gstar < G_of(fluxes[-1]),
-                   Gstar_code=float("nan"), rel_diff=float("nan"), G_at_crossover=float("nan"),
-                   G_over_2Gstar_code=float("nan"), note="")
-        # 在预测的交叉点两侧各两个数量级内找根，不论它是否落在扫描范围内
-        lF_star = np.log10(2 * Gstar * GAMMA / ABS)
-        lo, hi = lF_star - 2.0, lF_star + 2.0
-        g_lo, info_lo = gap(lo, f)
-        g_hi, info_hi = gap(hi, f)
-        if g_lo * g_hi > 0:
-            # 区间内没有交叉：推导假设空穴驱动的步一直控速、覆盖度不变；表面速率饱和时不成立
-            row["note"] = ("no crossover: R_surf saturates at %.4e (R_surf %.3e at lo, %.3e at hi); R_rec %.3e at lo"
-                           % (info_hi["R_surf"], info_lo["R_surf"], info_hi["R_surf"], info_lo["R_rec"]))
-        else:
-            lF = brentq(lambda v: gap(v, f)[0], lo, hi, xtol=1e-12)
-            _, info = gap(lF, f)
-            Gc = 0.5 * (info["R_surf"] + info["R_rec"])
-            row.update(Gstar_code=Gc, rel_diff=Gc / Gstar - 1.0, G_at_crossover=info["G"],
-                       G_over_2Gstar_code=info["G"] / (2 * Gc))
+                   inside_scan=G_of(fluxes[0]) <= info["G"] <= G_of(fluxes[-1]),
+                   Gstar_code=Gc, rel_diff=Gc / Gstar - 1.0, G_at_crossover=info["G"],
+                   G_over_2Gstar_code=info["G"] / (2 * Gc), note="")
         rows.append(row)
         say("f=%.1f  G*(Eq. S2)=%.4e  inside=%s  G*(code)=%.4e  rel diff %.3e"
             % (f, Gstar, row["inside_scan"], row["Gstar_code"], row["rel_diff"]))
