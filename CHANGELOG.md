@@ -10,6 +10,19 @@ All notable changes to KinSTEP are recorded here. The format follows
 
 ### Fixed
 
+- The solver checks each irreversible step's projected net flux against its forward rate.
+  A negative projection or the loss of a positive flux to zero triggers automatic precision
+  refinement. The sonochemical benchmark now solves the cold phase, hot spot and
+  mean-temperature reference separately at 60-digit precision.
+- The photocatalytic benchmark now brackets the crossover over the full generation range.
+  For the hole-driven example at `f = 0.2`, the self-consistent crossover occurs at
+  `G = 5.287 × 10⁹` pairs per site per second, with `G/(2G*) = 1.000`. The
+  fixed-coverage estimate of `G* = 3.84 × 10¹⁸` uses the same units.
+- The CatMAP CO-oxidation benchmark now distinguishes 193 matching solutions, four
+  different converged solutions and 28 unconverged KinSTEP points out of 225. Coverage
+  deviations use the 193 matches. Median relative step-rate deviations use the 91
+  matching points with a CatMAP balance residual below 10⁻¹⁰.
+
 - **High-precision solver ignored driver corrections.** When `steady_state` escalated to the
   arbitrary-precision backend (`precision="high"`, or `"auto"` when double precision was judged
   insufficient), it received the uncorrected energies, so the electrode potential (and any other
